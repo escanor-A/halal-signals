@@ -1,3 +1,6 @@
-reports/
 __pycache__/
 *.pyc
+reports/
+.cache/
+*.egg-info/
+.venv/

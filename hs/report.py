@@ -1,0 +1,262 @@
+# -*- coding: utf-8 -*-
+"""Markdown report assembly. One file per symbol per run."""
+from __future__ import annotations
+
+from datetime import datetime
+
+from . import sharia, valuation
+
+
+def _fmt(value, digits=2, suffix=""):
+    if value is None:
+        return "n/a"
+    if isinstance(value, str):
+        return value
+    return f"{value:,.{digits}f}{suffix}"
+
+
+def _pct(value, digits=2):
+    if value is None:
+        return "n/a"
+    return f"{value * 100:,.{digits}f}%"
+
+
+def build(symbol, tradability, screen, multiples, trend_block, backtest_block, generated_at=None) -> str:
+    fund = screen.fund
+    lines: list[str] = []
+    add = lines.append
+
+    add(f"# {symbol} - {fund.company_name or 'unknown company'}")
+    add("")
+    add(f"Generated {generated_at or datetime.now().isoformat(timespec='seconds')} by halal-signals {__import__('hs').__version__}")
+    add("")
+    add("Educational tool. It is not a recommendation, not a fatwa, and it does not place orders.")
+    add("")
+
+    # ---- 1. tradability
+    add("## 1. Can it be traded at all")
+    add("")
+    add(f"**{tradability.verdict}**")
+    add("")
+    add("| Check | Value | Rule | Result |")
+    add("| --- | --- | --- | --- |")
+    for check in tradability.checks:
+        state = "pass" if check.passed else ("unknown" if check.passed is None else "fail")
+        value = check.value
+        if isinstance(value, float) and abs(value) > 1000:
+            value = f"{value:,.0f}"
+        elif isinstance(value, float):
+            value = f"{value:,.2f}"
+        add(f"| {check.name} | {value} | {check.rule} | {state} |")
+    add("")
+    m = tradability.metrics
+    add(
+        f"Last close {_fmt(m['last_close'])} {tradability.currency} on {m['last_date']}. "
+        f"20-session average turnover {_fmt(m['avg_traded_value_20d'], 0)} {tradability.currency}, "
+        f"average volume {_fmt(m['avg_volume_20d'], 0)} shares. "
+        f"1y volatility {_pct(m['volatility_1y'])}, 1y max drawdown {_pct(m['max_drawdown_1y'])}."
+    )
+    add("")
+    add("Thresholds are project defaults, not a published standard. They live in `config.json`.")
+    add("")
+
+    # ---- 2. sharia
+    add("## 2. Halal screen")
+    add("")
+    add(f"**Verdict: {screen.verdict}**")
+    add("")
+    for reason in screen.reasons:
+        add(f"- {reason}")
+    add("")
+    add("### Business activity")
+    add("")
+    add(f"Status: **{screen.activity.status}** - {screen.activity.sic_description or 'no industry label'}")
+    if screen.activity.matches:
+        add("")
+        add("| Category | Strength | Evidence |")
+        add("| --- | --- | --- |")
+        for match in screen.activity.matches:
+            add(f"| {match['category']} | {match['strength']} | {match['evidence']} |")
+    add("")
+    add(f"_{screen.activity.note}_")
+    add("")
+    add("### Financial ratios")
+    add("")
+    add("| Standard | Ratio | Value | Limit | Result |")
+    add("| --- | --- | --- | --- | --- |")
+    for ratio in screen.ratios:
+        value = _pct(ratio.value) if ratio.value is not None else "n/a"
+        add(f"| {ratio.rule.standard} | {ratio.rule.name} | {value} | {ratio.rule.threshold:.2%} | {ratio.status} |")
+    add("")
+    for ratio in screen.ratios:
+        if ratio.status == sharia.UNKNOWN:
+            add(f"- {ratio.rule.id}: {ratio.detail}")
+    add("")
+    add("Thresholds and their sources:")
+    add("")
+    seen = set()
+    for ratio in screen.ratios:
+        if ratio.rule.source_name in seen:
+            continue
+        seen.add(ratio.rule.source_name)
+        add(f"- **{ratio.rule.source_name}** - <{ratio.rule.source_url}>")
+        add(f"  > {ratio.rule.quote}")
+    add("")
+    pur = screen.purification
+    add("### Purification")
+    add("")
+    add(f"- Interest income as a share of total income: {_pct(pur.get('interest_share_of_income'), 3)}")
+    add(f"- MSCI dividend adjustment factor: {_fmt(pur.get('msci_dividend_adjustment_factor'), 4)}")
+    if pur.get("aaoifi_prohibited_income_per_share") is not None:
+        add(f"- Prohibited income per share (AAOIFI 3/4/6): {_fmt(pur['aaoifi_prohibited_income_per_share'], 4)} {fund.currency}")
+    add("")
+    add(f"_{pur.get('note','')}_")
+    add("")
+
+    # ---- 3. valuation
+    add("## 3. Fair value")
+    add("")
+    add("No fair value is printed here on purpose. A number would need assumptions this tool refuses to invent.")
+    add("")
+    add("What the reported figures do say:")
+    add("")
+    if multiples.get("items"):
+        add("| Measure | Value | How it was computed |")
+        add("| --- | --- | --- |")
+        for name, value, how in multiples["items"]:
+            if name in ("EPS (reported)", "FCF (reported)"):
+                add(f"| {name} | {_fmt(value)} {fund.currency} | {how} |")
+            elif "yield" in name.lower():
+                add(f"| {name} | {_pct(value)} | {how} |")
+            else:
+                add(f"| {name} | {_fmt(value)}x | {how} |")
+        add("")
+    else:
+        add("Not enough reported figures to compute even the multiples.")
+        add("")
+    add("What a fair value would still need, and where to get it:")
+    add("")
+    add("| Input | Free source | Paid source |")
+    add("| --- | --- | --- |")
+    for row in valuation.INPUT_SOURCES:
+        free = row["free"] + (f" <{row['free_url']}>" if row["free_url"] else "")
+        paid = (row["paid"] + (f" <{row['paid_url']}>" if row["paid_url"] else "")) if row["paid"] else "-"
+        add(f"| {row['input']} | {free} | {paid} |")
+    add("")
+    add("Run `python -m hs dcf --help` to compute a DCF once you have chosen the assumptions yourself.")
+    add("")
+
+    # ---- 4. trend factors
+    add("## 4. What is moving the stock")
+    add("")
+    mom = trend_block.get("momentum") or {}
+    add("### Price")
+    add("")
+    add(
+        f"1m {_pct(mom.get('ret_1m'))}, 3m {_pct(mom.get('ret_3m'))}, "
+        f"6m {_pct(mom.get('ret_6m'))}, 12m {_pct(mom.get('ret_12m'))}. "
+        f"Above the 200-day average: {mom.get('above_sma_200')}. "
+        f"Distance from the 52-week high: {_pct(mom.get('distance_from_52w_high'))}."
+    )
+    add("")
+    add(f"_{mom.get('note','')}_")
+    add("")
+    filings = trend_block.get("filings") or {}
+    add("### Company filings")
+    add("")
+    if filings.get("available"):
+        add(f"Source: <{filings['source_url']}>")
+        add("")
+        add("| Form | Filed | Report date | Link |")
+        add("| --- | --- | --- | --- |")
+        for row in filings.get("material_events", [])[:8]:
+            add(f"| {row['form']} | {row['filing_date']} | {row['report_date']} | [open]({row['url']}) |")
+        add("")
+        add(f"Insider Form 4 filings in the same window: {filings['counts']['insider']}.")
+    else:
+        add(filings.get("reason", "not available"))
+    add("")
+    news = trend_block.get("news") or {}
+    add("### News headlines")
+    add("")
+    if news.get("available"):
+        for item in news.get("items", [])[:8]:
+            add(f"- {item['published'][:16]} - [{item['title']}]({item['link']})")
+    else:
+        add(news.get("reason", "no headlines returned"))
+    add("")
+    add(f"_{news.get('note','')}_")
+    add("")
+    startups = trend_block.get("startups") or {}
+    if startups.get("available"):
+        add("### Startups and new listings")
+        add("")
+        add("Private fundraising rounds (SEC Form D) and IPO registrations (S-1) filed recently:")
+        add("")
+        for row in startups.get("rounds", [])[:6]:
+            add(f"- {row['updated'][:10]} - [{row['title']}]({row['url']})")
+        for row in startups.get("ipo_filings", [])[:4]:
+            add(f"- IPO: {row['updated'][:10]} - [{row['title']}]({row['url']})")
+        add("")
+        add(f"_{startups.get('coverage','')}_")
+        add("")
+    add("### Not available from this tool")
+    add("")
+    for row in trend_block.get("unavailable", []):
+        add(f"- {row['factor']}: {row['source']}")
+    add("")
+
+    # ---- 5. entry/exit
+    add("## 5. Entry and exit")
+    add("")
+    if backtest_block and backtest_block.get("metrics"):
+        bt = backtest_block
+        met = bt["metrics"]
+        add(
+            f"Rule: buy when the close is above the {bt['params']['slow_sma']}-day average and above the "
+            f"{bt['params']['breakout']}-session high, stop {bt['params']['atr_mult']}x ATR({bt['params']['atr_period']}), "
+            f"exit on a close below the average. Filled at the next session's open."
+        )
+        add("")
+        add("| Metric | Value |")
+        add("| --- | --- |")
+        add(f"| Trades | {met['trades']} |")
+        add(f"| Win rate | {_pct(met['win_rate'])} |")
+        add(f"| Average win / loss | {_pct(met['avg_win'])} / {_pct(met['avg_loss'])} |")
+        add(f"| Total return | {_pct(met['total_return'])} |")
+        add(f"| CAGR | {_pct(met['cagr'])} |")
+        add(f"| Max drawdown | {_pct(met['max_drawdown'])} |")
+        add(f"| Buy and hold, same window | {_pct(met['buy_and_hold_return'])} |")
+        add(f"| Time in the market | {_pct(met['exposure'])} |")
+        add("")
+        for caveat in bt.get("caveats", []):
+            add(f"- {caveat}")
+    else:
+        add("Not enough history for this rule.")
+    add("")
+
+    # ---- 6. data provenance
+    add("## 6. Where every number came from")
+    add("")
+    add(f"- Provider: **{fund.provider}**, company {fund.company_name or 'n/a'}, fiscal period {(fund.period_end or 'n/a')[:10]}")
+    add(f"- Currency: {fund.currency or 'n/a'}")
+    if fund.market_cap:
+        add(f"- Market capitalisation: {_fmt(fund.market_cap, 0)} {fund.currency} - {fund.market_cap_source}")
+    add("")
+    add("| Field | Value | Source |")
+    add("| --- | --- | --- |")
+    for key, value in fund.fields.items():
+        add(f"| {key} | {_fmt(value.number, 0)} | {value.source}{(' - ' + value.note) if value.note else ''} |")
+    for key, why in fund.missing.items():
+        add(f"| {key} | unknown | {why} |")
+    add("")
+    mixed = fund.mixed_periods()
+    if mixed:
+        add(f"**Period warning:** figures come from more than one reporting period ({', '.join(mixed)}). Compare them with care.")
+        add("")
+    add("Price source: " + (trend_block.get("momentum", {}).get("source_url") or "n/a"))
+    add("")
+    add("---")
+    add("")
+    add("Written by halal-signals. The screens follow published standards; the trading rules do not promise profit.")
+    return "\n".join(lines) + "\n"

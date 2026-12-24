@@ -1,115 +1,224 @@
-# halal-signals — تقرير يومي لسهم أرامكو (2222.SR)
+# halal-signals
 
-سكريبت بايثون واحد بيطلع لك تقرير يومي مكتوب (Markdown) عن سهم أرامكو السعودية (2222.SR):
-سعر الإغلاق والتغير، مؤشرات فنية بسيطة، المستويات المهمة، وأخبار اليوم عن السهم.
-وفي الآخر جملة واحدة بتقول: الحركة دي **متوافقة زمنيًا** مع الأخبار دي، ولا مفيش تفسير واضح.
+Four questions about a stock, answered from data that can be pointed at:
 
-## الفكرة ببساطة
+1. **Can I trade it at all?** Price, turnover, volume, freshness, history.
+2. **Is it halal?** Business activity plus the financial ratios from
+   AAOIFI Shari'ah Standard No. 21 and the MSCI Islamic Index methodology.
+3. **What is it worth?** Multiples from reported figures, and a DCF that
+   refuses to run without your own assumptions.
+4. **What moves it, and when would I get out?** Momentum, filings, news,
+   funding rounds, and a backtested entry/exit rule.
 
-1. بيجيب أسعار السهم اليومية من ياهو فاينانس (عن طريق مكتبة `yfinance`).
-2. بيحسب: متوسط 20 جلسة، متوسط 50 جلسة، RSI(14)، أعلى وأدنى سعر في آخر 20 جلسة.
-3. بيجيب الأخبار من Google News RSS بالعربي والإنجليزي.
-4. بيكتب تقرير Markdown في مجلد `reports/`.
+It does **not** place orders, connect to a broker, or produce a fair value out
+of thin air. Every number in a report carries the filing, tag or URL it came
+from, and a field nobody can supply is printed as `unknown`, never as a pass.
 
-## إيه اللي محتاجه
+Arabic walkthrough, line by line: [SHARH-AR.md](SHARH-AR.md).
+Every rule and its source: [docs/SOURCES.md](docs/SOURCES.md).
 
-- ويندوز (أو لينكس أو ماك، نفس الخطوات).
-- بايثون 3.10 أو أحدث. من هنا: https://www.python.org/downloads/
-  - مهم جدًا: أول ما تفتح المثبّت علّم على **Add Python to PATH** قبل ما تدوس Install.
-- إنترنت (عشان الأسعار والأخبار).
+---
 
-## التشغيل على ويندوز
+## Install
 
-افتح **Command Prompt** (اكتب `cmd` في خانة البحث في ويندوز) واكتب الأوامر دي واحدة واحدة:
+Python 3.10 or newer. On Windows, tick **Add Python to PATH** in the installer.
 
 ```bat
-cd المسار\اللي\فيه\المشروع\halal-signals
+git clone https://github.com/escanor-A/halal-signals.git
+cd halal-signals
 pip install -r requirements.txt
-python halal_signals.py
 ```
 
-- أول أمر بيدخل جوه مجلد المشروع.
-- تاني أمر بينزّل المكتبات المطلوبة (أول مرة بس).
-- تالت أمر بيشغّل السكريبت.
+`requirements.txt` only holds `yfinance` and `pandas`. The Sharia screen, the
+EDGAR client, the backtest and the report writer use the standard library
+alone; `yfinance` is what makes non-US tickers (Saudi `.SR`, Egyptian `.CA`)
+possible.
 
-هتلاقي التقرير بيطلع على الشاشة، وفي نفس الوقت محفوظ في:
+## Run
+
+```bat
+python -m hs screen 2222.SR
+python -m hs screen AAPL MSFT COMI.CA --out reports
+python -m hs trend 2222.SR
+python -m hs startups
+python -m hs backtest AAPL --range 10y --slow 200 --breakout 20
+python -m hs sources
+python -m hs selftest
+```
+
+Each `screen` writes `reports/<SYMBOL>.md` and prints one line per symbol:
 
 ```
-reports\report-YYYY-MM-DD.md
+2222.SR: TRADEABLE (liquidity filter passed) | COMPLIANT - on the rules that could be computed
+COMI.CA: TRADEABLE (liquidity filter passed) | NON-COMPLIANT - financial ratios
 ```
 
-تقدر تفتح الملف بأي برنامج بيقرا Markdown (زي VS Code) أو تنسخه في أي محرر نصوص.
+The old single-file Aramco daily report still works: `python halal_signals.py`.
 
-## المكتبات المستخدمة
+## What a verdict means
 
-| المكتبة | بنعمل بيها إيه |
+| Verdict | Meaning |
 | --- | --- |
-| `yfinance` | جلب أسعار السهم اليومية |
-| `pandas` | ترتيب البيانات وحساب المؤشرات |
+| `COMPLIANT - on the rules that could be computed` | every implemented ratio passed and the industry proxy found nothing prohibited |
+| `NON-COMPLIANT - financial ratios` | at least one ratio is over its published limit; the report shows which |
+| `EXCLUDED - business activity` | the industry is on the prohibited list (banks, insurance, tobacco, alcohol, casinos, hotels, cinema, defence) |
+| `NEEDS REVIEW - business activity` | the industry proxy hit something that needs a human read of the segment note |
+| `INCOMPLETE - data missing` | a ratio cannot be computed from what the provider gives; the missing field is named |
 
-الأخبار بتتجاب بـ `urllib` و `xml.etree` (موجودين جوه بايثون نفسه، مش محتاجين تنزيل).
-وقراءة الـ RSS بتتم بنفس كود المشروع من غير مكتبة زيادة.
+`INCOMPLETE` is a real answer, not a bug. A bank with no reported receivables,
+or a company whose interest income is buried inside "other income", cannot be
+cleared honestly, so it is not cleared.
 
-## قاعدة الأمانة في الكود
+## The Sharia screen
 
-التقرير **عمره ما بيقول إن خبر معيّن هو سبب حركة السعر**. فيه حاجتين بيمنعوا ده:
+**Business activity.** MSCI excludes a company when more than 5% of revenue
+comes from alcohol, tobacco, pork, conventional finance, defence, gambling,
+music, hotels, cinema, adult entertainment or cannabis. Revenue splits are
+paid data, so this tool uses the SEC SIC industry code as a proxy, labels it as
+a proxy in every report, and lets you override it with the real split:
 
-1. الصياغة نفسها محدودة: إما «الحركة دي متوافقة زمنيًا مع الأخبار دي» أو «مفيش تفسير واضح» أو «مفيش أخبار».
-2. في الكود دالة اسمها `check_no_causal_claims` بتفتش على كلمات زي «بسبب» و«أدى إلى» و«نتيجة لـ». لو لقيتها في أي كلام السكريبت كتبه بنفسه، بيوقف ويطلع خطأ بدل ما يطلع تقرير فيه ادعاء كاذب.
-
-عناوين الأخبار نفسها بتتنقل زي ما هي، ومفيش عليها أي تعليق بيقول إنها السبب.
-
-## مصادر البيانات
-
-- **الأسعار:** ياهو فاينانس عن طريق `yfinance`. لو رجع فاضي أو اتحجب، السكريبت بيجرب مصدر بديل (Yahoo Chart API مباشرة) وبيقول لك في التقرير أي مصدر اشتغل.
-- **الأخبار:** Google News RSS، استعلامين: «أرامكو السعودية» بالعربي و«Saudi Aramco 2222.SR stock» بالإنجليزي.
-
-## إزاي تغيّر السهم
-
-في أول الملف فيه ثوابت:
-
-```python
-TICKER = "2222.SR"      # كود السهم
-NAME_AR = "أرامكو السعودية"
-KEYWORDS = ["أرامكو", "aramco", "2222"]   # كلمات فلترة الأخبار
+```json
+{ "business": { "prohibited_revenue_pct": 0.0, "source": "10-K segment note, FY2025" } }
 ```
 
-غيّر `TICKER` لكود سهم تاني (مثلًا `2010.SR` لسابك) وغيّر `NAME_AR` و`KEYWORDS` بالأسماء اللي بتخصه.
+**Financial ratios.** Seven rules, each with the paragraph it comes from:
 
-## النسخة دي مش بتعمل إيه
+| Standard | Ratio | Limit |
+| --- | --- | --- |
+| AAOIFI 3/4/2 | interest-bearing debt / market cap | 30% |
+| AAOIFI 3/4/3 | interest-taking deposits / market cap | 30% |
+| AAOIFI 3/4/4 | prohibited income / total income | 5% |
+| MSCI 2.2.1 | total debt / total assets | 33.33% |
+| MSCI 2.2.1 | cash + interest-bearing securities / total assets | 33.33% |
+| MSCI 2.2.1 | receivables + cash / total assets | 70% |
+| MSCI 2.1 | non-permissible revenue incl. interest income / total income | 5% |
 
-عشان تكون عارف حدودها قبل ما تعتمد عليها:
+The two standards disagree on denominators and buffers. The report prints both
+and does not blend them into a score, because a blended score hides the
+disagreement.
 
-- **مش توصية بشراء أو بيع.** دي أداة تعليمية بتجمع أرقام وأخبار في مكان واحد.
-- **مش بتعرف سبب الحركة الحقيقي.** التوافق الزمني مش دليل. الخبر ممكن يكون قديم، أو السعر اتحرك لحاجة تانية خالص (نفط، فايدة، سيولة السوق).
-- **مش لحظية.** الأسعار يومية، وآخر جلسة ممكن تكون يوم أو يومين فاتوا (السوق السعودي مقفول الجمعة والسبت).
-- **مفيش تنفيذ صفقات ولا اتصال بوسيط.** مفيش أي أمر شراء أو بيع.
-- **مفيش مفاتيح API مدفوعة.** كل المصادر مجانية.
-- **فلترة الأخبار بسيطة بالكلمات**، فممكن تفوّت خبر مهم أو تسيب خبر مش مهم. الفلتر ده بالكلمات مش فهم للنص.
-- **مش بتحلل التقويم الاقتصادي ولا مواعيد نتائج الشركة ولا التوزيعات.**
-- **سهم واحد في كل تشغيل.** مفيش مقارنة بين أسهم.
-- **مفيش قاعدة بيانات ولا حفظ تاريخي** غير ملفات التقارير اللي بتتولد.
+**Purification.** Interest income as a share of total income, the MSCI
+dividend adjustment factor, and the AAOIFI 3/4/6 per-share amount to give away.
 
-## لو حصلت مشكلة
+## Fair value
 
-| المشكلة | الحل |
-| --- | --- |
-| `python` مش معروف | بايثون مش متسطب أو مش على PATH. أعد التثبيت وعلّم على Add to PATH. |
-| `ModuleNotFoundError: yfinance` | ما شغّلتش `pip install -r requirements.txt`. |
-| مصدر الأسعار فشل | السكريبت بيجرب مصدر تاني لوحده. لو الاتنين فشلوا، جرّب تاني بعد شوية (ياهو بيعمل حد لعدد الطلبات). |
-| مفيش أخبار خالص | جوجل نيوز ممكن يرجع فاضي لحظيًا، أو مفيش أخبار جديدة عن السهم. التقرير هيقول «مفيش أخبار» بصراحة. |
-| الكلام العربي طالع مشوه في CMD | ده مش مشكلة في الملف، الملف نفسه UTF-8. افتح ملف الـ Markdown في VS Code أو أي محرر بيقرا UTF-8. |
+The tool prints market multiples that are pure arithmetic on reported figures
+(P/E, P/S, EV/EBITDA, FCF yield) and then stops. A per-share fair value needs
+growth, discount rate and terminal growth. Those are your calls:
 
-## هيكل المشروع
+```bat
+python -m hs dcf --fcf 4000000000 --growth 0.06 --years 5 --terminal 0.025 ^
+                 --discount 0.11 --shares 2000000000 --debt 8000000000 --cash 3000000000
+```
+
+It prints the value, the cash-flow table, and a sensitivity grid, with a
+warning that a 1-point change in the discount rate moves the answer more than
+most research notes do. Where each input comes from, free or paid, is in
+[docs/DATA-SOURCES.md](docs/DATA-SOURCES.md) and in every report.
+
+## Trend factors
+
+Available now, free: price momentum, company filings (8-K, 10-Q, 10-K, 20-F,
+Form 4) straight from EDGAR, news headlines from Google News RSS, and new
+private fundraising rounds plus IPO registrations from the SEC Form D and S-1
+feeds.
+
+Not available, and said so in the report: analyst estimates and price targets,
+options flow, short interest history, real-time quotes, MENA startup funding
+rounds (MAGNiTT and Crunchbase are paid), and the economic calendar.
+
+The startup feed is US-only because Form D is a US filing. A seed round in
+Cairo or Riyadh will not appear there, and the tool says that rather than
+implying coverage it does not have.
+
+## Entry and exit
+
+One rule, written down so it can be checked: buy when the close is above the
+200-day average and above the 20-session high, stop 3x ATR(14) trailed to the
+highest close, exit on a close below the 200-day average. Fills happen at the
+next session's open, never on the signal bar, and costs are charged per side.
+
+The report prints trades, win rate, average win and loss, CAGR, max drawdown,
+buy-and-hold over the same window, and time in the market. Then it prints the
+caveats: one symbol, one parameter set, in-sample, no walk-forward, no
+survivorship correction. A backtest is a description of the past.
+
+There is no execution path in this repository. Abdo places trades by hand on a
+demo account; nothing here can send an order.
+
+## Data sources
+
+| Data | Source | Free | Key |
+| --- | --- | --- | --- |
+| Financial statements (US) | SEC EDGAR XBRL company facts | yes | no |
+| Industry code and filings (US) | SEC EDGAR submissions | yes | no |
+| Private placements, IPOs (US) | SEC EDGAR latest filings feed | yes | no |
+| Daily prices | Yahoo Finance chart API | yes | no |
+| Non-US fundamentals | Yahoo Finance via `yfinance` | yes | no |
+| Risk-free rate | FRED (DGS10) | yes | no |
+| Headlines | Google News RSS | yes | no |
+
+EDGAR gives each figure with its XBRL tag, form, period and accession number.
+Yahoo gives a row label and nothing else, so non-US reports are marked as the
+weaker source. The report's last section lists every field, its value and where
+it came from.
+
+## When a field is missing
+
+Supply it yourself, with a citation, and the report will carry the citation:
+
+```json
+{
+  "symbol": "AAPL",
+  "source_name": "Apple 10-K FY2025, Note 'Other income/(expense), net'",
+  "source_url": "https://www.sec.gov/Archives/edgar/data/320193/...",
+  "period": "2025-09-27",
+  "fields": { "interest_income": 3750000000 }
+}
+```
+
+```bat
+python -m hs screen AAPL --override aapl-fy2025.json
+```
+
+## Limits, stated plainly
+
+- Daily data only. No intraday, no order book.
+- US filings are the strong path. Saudi and Egyptian tickers depend on Yahoo.
+- The business screen is an industry proxy, not a revenue split.
+- Interest income is missing for some filers and those ratios stay `unknown`.
+- No analyst estimates, so no fair value beyond multiples and your own DCF.
+- One symbol at a time; there is no portfolio view or position sizing.
+- Not a fatwa. A scholar's ruling on a specific company can differ from a
+  mechanical ratio screen, and when it does, the scholar wins.
+
+## Project layout
 
 ```
 halal-signals/
-├── halal_signals.py      # السكريبت كله (أسعار + مؤشرات + أخبار + تقرير)
-├── requirements.txt      # المكتبات المطلوبة
-├── reports/              # التقارير اليومية بتتحفظ هنا
-└── README.md
+├── halal_signals.py      legacy single-file Aramco daily report
+├── hs/                   the package
+│   ├── net.py            HTTP with cache (stdlib only)
+│   ├── prices.py         daily bars from Yahoo
+│   ├── edgar.py          CIK lookup, XBRL facts, filing history
+│   ├── fundamentals.py   EDGAR and Yahoo providers, provenance for every field
+│   ├── tradability.py    liquidity and freshness filter
+│   ├── sharia.py         AAOIFI + MSCI rules, activity proxy, purification
+│   ├── valuation.py      multiples, DCF, input sources
+│   ├── trend.py          momentum, filings, news, startup radar
+│   ├── backtest.py       one entry/exit rule, next-bar fills
+│   ├── report.py         Markdown assembly
+│   └── cli.py            command line
+├── config.json           project defaults (not standards)
+├── docs/                 sources, data availability, roadmap
+├── examples/             real generated reports
+├── tests/                offline unit tests
+├── README.md
+└── SHARH-AR.md           Egyptian Arabic walkthrough
 ```
 
-## تنبيه
+## Disclaimer
 
-المشروع ده تعليمي. لو هتستخدمه في قرار فلوس حقيقي، راجع الأرقام بنفسك من مصدر رسمي، ومتعتمدش على تقرير آلي لوحده.
+Educational tooling. It is not investment advice, not a recommendation, and not
+a religious ruling. Verify any figure against the company's own filing before
+you risk money on it.

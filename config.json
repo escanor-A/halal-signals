@@ -1,0 +1,17 @@
+{
+  "_comment": "Project defaults. These are choices made for this project, not published standards. The Sharia thresholds are NOT here on purpose: they live in hs/sharia.py next to the source that defines them.",
+  "tradability": {
+    "min_history_bars": 250,
+    "min_price": 1.0,
+    "min_avg_volume_20d": 50000,
+    "min_avg_traded_value_20d": 1000000,
+    "max_stale_days": 5
+  },
+  "backtest": {
+    "slow_sma": 200,
+    "breakout": 20,
+    "atr_period": 14,
+    "atr_mult": 3.0,
+    "commission_bps": 10.0
+  }
+}

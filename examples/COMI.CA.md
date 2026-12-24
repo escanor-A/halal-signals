@@ -1,0 +1,196 @@
+# COMI.CA - Commercial International Bank Egypt (CIB) S.A.E.
+
+Generated 2026-12-24T20:51:47 by halal-signals 0.2.0
+
+Educational tool. It is not a recommendation, not a fatwa, and it does not place orders.
+
+## 1. Can it be traded at all
+
+**TRADEABLE (liquidity filter passed)**
+
+| Check | Value | Rule | Result |
+| --- | --- | --- | --- |
+| history | 484 | >= 250 daily bars | pass |
+| price floor | 129.97 | >= 1.0 EGP | pass |
+| turnover | 292,831,874 | >= 1,000,000 EGP per session (20-session average) | pass |
+| volume | 2,330,436 | >= 50,000 shares per session (20-session average) | pass |
+| freshness | 1 | last bar within 5 calendar days | pass |
+
+Last close 129.97 EGP on 2026-12-23. 20-session average turnover 292,831,874 EGP, average volume 2,330,436 shares. 1y volatility 29.35%, 1y max drawdown -18.04%.
+
+Thresholds are project defaults, not a published standard. They live in `config.json`.
+
+## 2. Halal screen
+
+**Verdict: NON-COMPLIANT - financial ratios**
+
+- AAOIFI SS 21 Interest-taking deposits / market capitalisation: 83.57% > 30.00%
+- AAOIFI SS 21 Income from prohibited components / total income: 63.68% > 5.00%
+- MSCI Islamic Non-permissible revenue including interest income / total income: 63.68% > 5.00%
+
+### Business activity
+
+Status: **unknown** - no industry label
+
+_No industry classification from this provider. Business activity cannot be screened from nothing; supply the revenue split manually (--business-file)._
+
+### Financial ratios
+
+| Standard | Ratio | Value | Limit | Result |
+| --- | --- | --- | --- | --- |
+| AAOIFI SS 21 | Interest-bearing debt / market capitalisation | 13.14% | 30.00% | pass |
+| AAOIFI SS 21 | Interest-taking deposits / market capitalisation | 83.57% | 30.00% | fail |
+| AAOIFI SS 21 | Income from prohibited components / total income | 63.68% | 5.00% | fail |
+| MSCI Islamic | Total debt / total assets | 2.44% | 33.33% | pass |
+| MSCI Islamic | Cash and interest-bearing securities / total assets | 15.54% | 33.33% | pass |
+| MSCI Islamic | Accounts receivable plus cash / total assets | n/a | 70.00% | unknown |
+| MSCI Islamic | Non-permissible revenue including interest income / total income | 63.68% | 5.00% | fail |
+
+- msci_receivables_70: Cannot be computed without: receivables: Yahoo/yfinance has no 'Accounts Receivable' for period 2025-12-31
+
+Thresholds and their sources:
+
+- **AAOIFI Shari'ah Standard No. 21, para 3/4/2** - <https://estandards.aaoifi.com/aaoifi-standards/ss-21-financial-paper-shares-and-bonds>
+  > the collective amount raised as loan on interest - whether long-term or short-term debt - does not exceed 30% of the market capitalization of the corporation
+- **AAOIFI Shari'ah Standard No. 21, para 3/4/3** - <https://estandards.aaoifi.com/aaoifi-standards/ss-21-financial-paper-shares-and-bonds>
+  > the total amount of interest-taking deposits, whether short-, medium- or long-term, shall not exceed 30% of the market capitalization of total equity
+- **AAOIFI Shari'ah Standard No. 21, para 3/4/4** - <https://estandards.aaoifi.com/aaoifi-standards/ss-21-financial-paper-shares-and-bonds>
+  > the amount of income generated from prohibited component does not exceed 5% of the total income of the corporation
+- **MSCI Islamic Index Series Methodology (Dec 2025), section 2.2.1** - <https://www.msci.com/indexes/documents/methodology/2_MSCI_Islamic_Index_Series_Methodology_20251211.pdf>
+  > Total Debt / Total Assets, Financial Ratio Threshold 33.33% (entry buffer 30.00%, exit buffer 35.00%)
+- **MSCI Islamic Index Series Methodology (Dec 2025), section 2.1 footnote 4** - <https://www.msci.com/indexes/documents/methodology/2_MSCI_Islamic_Index_Series_Methodology_20251211.pdf>
+  > derive more than 5% of their revenue (cumulatively) from the following activities ... (Sum of Revenue from prohibited activities including Interest Income) / (Total Income)
+
+### Purification
+
+- Interest income as a share of total income: 63.685%
+- MSCI dividend adjustment factor: 0.3632
+- Prohibited income per share (AAOIFI 3/4/6): 64.1353 EGP
+
+_MSCI defines the factor as (Total Income - (Revenue from prohibited activities + Interest Income)) / Total Income (section 2.3). Only interest income is measurable from XBRL, so the figure here is an upper bound on what must be purified._
+
+## 3. Fair value
+
+No fair value is printed here on purpose. A number would need assumptions this tool refuses to invent.
+
+What the reported figures do say:
+
+| Measure | Value | How it was computed |
+| --- | --- | --- |
+| P/E | 3.26x | market cap / net income (both reported) |
+| P/S | 2.22x | market cap / revenue (both reported) |
+| EPS (reported) | 24.93 EGP | net income / shares outstanding |
+
+What a fair value would still need, and where to get it:
+
+| Input | Free source | Paid source |
+| --- | --- | --- |
+| Revenue, net income, operating income | SEC EDGAR XBRL company facts (this tool) <https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json> | Financial Modeling Prep, EODHD, Alpha Vantage <https://site.financialmodelingprep.com/developer/docs> |
+| Free cash flow (operating cash flow - capex) | SEC EDGAR XBRL: NetCashProvidedByUsedInOperatingActivities - PaymentsToAcquirePropertyPlantAndEquipment <https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json> | same as above |
+| Shares outstanding and market capitalisation | EDGAR dei:EntityCommonStockSharesOutstanding x last close (Yahoo chart) <https://www.sec.gov/edgar/sec-api-documentation> | - |
+| Risk-free rate | FRED DGS10 (10-year US Treasury yield), CSV, no key <https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10> | - |
+| Equity risk premium | Damodaran's published ERP table (NYU Stern), updated yearly <https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ctryprem.html> | - |
+| Forward EPS / consensus growth | not available | Financial Modeling Prep, EODHD, Zacks, Refinitiv <https://eodhd.com/financial-apis/> |
+| Dividends per share | Yahoo chart API dividend events; EDGAR CommonStockDividendsPerShareDeclared <https://query1.finance.yahoo.com/v8/finance/chart/AAPL?range=5y&interval=1d&events=div> | - |
+
+Run `python -m hs dcf --help` to compute a DCF once you have chosen the assumptions yourself.
+
+## 4. What is moving the stock
+
+### Price
+
+1m 2.77%, 3m 1.46%, 6m -2.64%, 12m 21.81%. Above the 200-day average: False. Distance from the 52-week high: -9.43%.
+
+_Momentum describes the past. It is not a forecast._
+
+### Company filings
+
+No SEC CIK: this listing does not file with the SEC, so there is no filing feed here.
+
+### News headlines
+
+- Wed, 23 Dec 2026 - [Commercial International Bank - Egypt (CIB) S.A.E. Market Cap – EGX:COMI - TradingView](https://news.google.com/rss/articles/CBMidkFVX3lxTFBhaGxRQU4yVmFFU05YMVp6MC1waXNBSHg4YW1tOE44YzNZMXg3U290QW5WdGJoTUxBMXp1VF9tSG1jVVhMbHRlSW1jRHptTUZyaTlzbnJGelROQ2xuaFY0YTBLR2RaMThEWmVGT1R3S0N1NDVSdXc?oc=5)
+- Fri, 23 Oct 2026 - [COMMERCIAL INTERNATIONAL BANK EGYPT S A E (CBKD) Equity Price and Quote - London Stock Exchange](https://news.google.com/rss/articles/CBMinwFBVV95cUxNZ2sxVnhtalJDS0JWUHVMNzZRUERhT2dJT1BnYkIwS0k3SEVSdlAwZjBzSV9BUFpzY2p1R1VKY250RGlaZmRIdTFlSXVuVEVGdnZZWUhXT2dreC1iVUlhUmhsbERkX1BZNjczWkQ4bHdsWUlTdjVHMi1WRnNFZ216dUVmVmhkdVVFN3NMZ3gydE9yc21RYk5TS0hQSE82bFk?oc=5)
+- Mon, 14 Dec 2026 - [ETFs Investing in Commercial International Bank - Egypt (CIB) S.A.E. Sponsored GDR RegS Stocks - TradingView](https://news.google.com/rss/articles/CBMiXkFVX3lxTE1kZmlxN3N4OUZzR2xxc1Iyd2pPT3JDSG16ekFVYUZWejlnTDZpTGl5OEk2TG0wd0ZGLTFNb2MxUk14Zm0wYkNGQ0x3TEZZckdYaE00dWRhSVFhNVlXelE?oc=5)
+- Mon, 05 Oct 2026 - [CIB signs a cornerstone investment agreement for an investment of up to EGP 2bln in MNT-Halan’s proposed offering - Zawya](https://news.google.com/rss/articles/CBMihAJBVV95cUxOeEZhYzU4TFYxTjhtV1lFUDdqQjdzMTNBRGFGUjFZSEJ6eFZGa3FGLUl0bkJQNm5Oamg2dGZjUVliNi10eDRCSG1uaTNCd1NFajFaVGlyMUJwWFBHSUNVSTZOZXhpejRlTGc5UVFGcDQ2eW4xQlk3cW0xT2xaSFI0cmp5eEpDRjFHWk51V3ByRlBQS29IWjcxUXNrbXB2YjJnR3VmSkp1QjEzdTQ0YjNoMUNDb3BSM3JUTGhqSkFqdmZfNjhCT0JLTTdnNk94UlV5ZU9lSExraEZNclR1UGJ3MkhpS1h2dFFCbkFDeDBMNW5LX0hfdXdIallrWnIyU0Jsa0tCTQ?oc=5)
+- Thu, 08 Jun 2017 - [Commercial International Bank Egypt (CIB) S.A.E. (CIBEY) Stock Price, News, Quote & History - Yahoo! Finance Canada](https://news.google.com/rss/articles/CBMiU0FVX3lxTE5IakxvQmQxWU8wTW5DSlNpTmp0bnZGdnNVZktCWnE0SkJsZWNIQmJQUXo2TmRJcU9oWTAzUHZXXy1BRzI3TS1JSHhWMGRGTVJaT3dJ?oc=5)
+- Mon, 05 Oct 2026 - [Egypt’s CIB to invest up to EGP 2bn in MNT-Halan share offering - Daily News Egypt](https://news.google.com/rss/articles/CBMiowFBVV95cUxOZTJYbnhwa1ZmdU9Ya0FpSF9XVHQ0dkxVZzMyZmlfRGJfYW5ocW5sOEVheEtYTGVZTjI2c0RSWVJ0cnczd2ZiOENXWS0wR0Rfck9HNDNSU0ZFTG1YOEtqS0tWMU5NZ050MEhlTUxsODIxS0R2MXRhVl9KUDZRLVd0R2x2UEpUT1hJdnEwUW1CQmpZeGttZGNTR3RyQTJCWk81NTNB?oc=5)
+- Tue, 21 Jul 2026 - [CIB 2Q26 Earnings Release – Company Announcement - Financial Times](https://news.google.com/rss/articles/CBMilgFBVV95cUxNeS04dnJfallUSS1pN01IZ3lIQUh1ZmduYlJPT0ZrMVdpdzVleU9nYnpGNVlMc0Q1NHpUMXduR0E4U3k0REt4cEZla1I1NDFTd2Qtc0wwT2JXVXQ0Vk9aRzdGeXlOOHlrM01oeHhmdVdtdGJlZXdUU1NCQ2haUUZNTlhlUnNQQXpaZ09vOGptbURHSmdyWHc?oc=5)
+- Thu, 25 Jun 2026 - [COMI Forecast — Price Target — Prediction for 2027 - TradingView](https://news.google.com/rss/articles/CBMidkFVX3lxTFB2LVRZTVN2YjAxY19wNFAtU2pyVHpjQ3FrWGk4YXhyV2REU0VycjFFVGN4QzhIVno3cVFJbnpQTnFWUWVlM1hOUjR3QzM0SVRCTUpvY0xCNGpKQlE5Yll3aTY0U3BpWkIxWjlQTTJuWURud1NsSHc?oc=5)
+
+_Headlines and dates only. No sentiment score is invented here._
+
+### Startups and new listings
+
+Private fundraising rounds (SEC Form D) and IPO registrations (S-1) filed recently:
+
+- 2026-12-23 - [D - CFPE Mosaic SPV, L.P. (0002172076) (Filer)](https://www.sec.gov/Archives/edgar/data/2172076/000217207626000001/0002172076-26-000001-index.htm)
+- 2026-12-23 - [D - JREF II-A IOS POV, LP (0002166919) (Filer)](https://www.sec.gov/Archives/edgar/data/2166919/000216691926000001/0002166919-26-000001-index.htm)
+- 2026-12-23 - [D - Tribexa Inc. (0001932687) (Filer)](https://www.sec.gov/Archives/edgar/data/1932687/000193268726000007/0001932687-26-000007-index.htm)
+- 2026-12-23 - [D - NZE, LLC (0002171369) (Filer)](https://www.sec.gov/Archives/edgar/data/2171369/000217136926000001/0002171369-26-000001-index.htm)
+- 2026-12-23 - [D/A - Actions Flagship Fund IV LP (0002092980) (Filer)](https://www.sec.gov/Archives/edgar/data/2092980/000209298026000002/0002092980-26-000002-index.htm)
+- 2026-12-23 - [D - JREF II IOS POV, LP (0002166924) (Filer)](https://www.sec.gov/Archives/edgar/data/2166924/000216692426000001/0002166924-26-000001-index.htm)
+- IPO: 2026-12-23 - [S-1/A - Fly-E Group, Inc. (0001975940) (Filer)](https://www.sec.gov/Archives/edgar/data/1975940/000121390026132627/0001213900-26-132627-index.htm)
+- IPO: 2026-12-23 - [S-1/A - Nauticus Robotics, Inc. (0001849820) (Filer)](https://www.sec.gov/Archives/edgar/data/1849820/000121390026132622/0001213900-26-132622-index.htm)
+- IPO: 2026-12-23 - [S-1/A - Rafex Gold Corp. (0002152921) (Filer)](https://www.sec.gov/Archives/edgar/data/2152921/000168316826009778/0001683168-26-009778-index.htm)
+- IPO: 2026-12-23 - [S-1/A - Rezera Inc. (0002141583) (Filer)](https://www.sec.gov/Archives/edgar/data/2141583/000110465926140673/0001104659-26-140673-index.htm)
+
+_US filings only. Form D covers private placements by US issuers; it does not cover seed rounds in Egypt or the Gulf. For MENA startup funding there is no free structured source: MAGNiTT and Crunchbase are paid subscriptions._
+
+### Not available from this tool
+
+- Startup funding rounds (Egypt / Gulf): MAGNiTT, Crunchbase (paid)
+- Analyst estimates, price targets, consensus growth: FMP, EODHD, Zacks (paid)
+- Options flow / short interest history: exchange data feeds (paid)
+- Insider buying/selling amounts: Form 4 filings exist on EDGAR; the amounts are inside the XML and are not parsed yet
+- Real-time quotes / order book: broker feed; this tool is end-of-day only
+- Economic calendar / rates decisions: Forex Factory calendar (scrape or paid API)
+
+## 5. Entry and exit
+
+Rule: buy when the close is above the 200-day average and above the 20-session high, stop 3.0x ATR(14), exit on a close below the average. Filled at the next session's open.
+
+| Metric | Value |
+| --- | --- |
+| Trades | 8 |
+| Win rate | 12.50% |
+| Average win / loss | 20.92% / -3.75% |
+| Total return | -7.72% |
+| CAGR | -4.10% |
+| Max drawdown | -15.22% |
+| Buy and hold, same window | 59.57% |
+| Time in the market | 20.87% |
+
+- One symbol, one parameter set, no walk-forward. This measures what the rule did on this history, not what it will do next.
+- Long only, no leverage, no shorting, no position sizing beyond one unit.
+- Costs: 10.0 bps per side. Slippage beyond a gap-through stop is not modelled.
+- Survivorship: the symbol exists today, so delisted failures of the same rule are not in the sample.
+- No execution: this module never talks to a broker and never places an order.
+
+## 6. Where every number came from
+
+- Provider: **yahoo**, company Commercial International Bank Egypt (CIB) S.A.E., fiscal period 2025-12-31
+- Currency: EGP
+- Market capitalisation: 268,172,574,720 EGP - Yahoo Finance quote field marketCap = 268,172,574,720 EGP
+
+| Field | Value | Source |
+| --- | --- | --- |
+| total_assets | 1,442,494,120,000 | Yahoo Finance balance sheet row 'Total Assets' (period 2025-12-31) |
+| total_debt | 35,233,057,000 | Yahoo Finance balance sheet row 'Total Debt' (period 2025-12-31) |
+| cash | 224,113,001,000 | Yahoo Finance balance sheet row 'Cash And Cash Equivalents' (period 2025-12-31) |
+| shares_outstanding | 3,299,278,100 | Yahoo Finance balance sheet row 'Ordinary Shares Number' (period 2025-12-31) |
+| revenue | 120,662,550,000 | Yahoo Finance income statement row 'Operating Revenue' (period 2025-12-31) |
+| interest_income | 211,600,177,000 | Yahoo Finance income statement row 'Interest Income' (period 2025-12-31) |
+| net_income | 82,238,852,000 | Yahoo Finance income statement row 'Net Income' (period 2025-12-31) |
+| depreciation_amortization | 2,202,940,000 | Yahoo Finance income statement row 'Reconciled Depreciation' (period 2025-12-31) |
+| cash_and_interest_securities | 224,113,001,000 | Yahoo Finance cash row + short-term investments row - no short-term investment row; cash only |
+| receivables | unknown | Yahoo/yfinance has no 'Accounts Receivable' for period 2025-12-31 |
+| inventory | unknown | Yahoo/yfinance has no 'Inventory' for period 2025-12-31 |
+| operating_income | unknown | Yahoo/yfinance has no 'Operating Income' for period 2025-12-31 |
+| ebitda | unknown | Yahoo/yfinance has no 'Normalized EBITDA' for period 2025-12-31 |
+
+Price source: https://query1.finance.yahoo.com/v8/finance/chart/COMI.CA?range=2y&interval=1d&includePrePost=false&events=div%2Csplit
+
+---
+
+Written by halal-signals. The screens follow published standards; the trading rules do not promise profit.

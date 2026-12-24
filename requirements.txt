@@ -1,2 +1,5 @@
+# Optional: only needed for non-US tickers (Saudi .SR, Egyptian .CA, ...).
+# The Sharia screen, EDGAR client, backtest and report writer use the
+# standard library alone.
 yfinance>=0.2.40
 pandas>=2.0
