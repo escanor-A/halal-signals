@@ -431,7 +431,8 @@ def cmd_ml(args) -> int:
     forward = ml_features.labels_forward_returns(series, horizon=args.horizon)
     fwd = [forward[date] for date in data["dates"]]
     result = ml_eval.walk_forward(
-        data["X"], data["y"], fwd, data["dates"], n_folds=args.folds, horizon=args.horizon, l2=args.l2
+        data["X"], data["y"], fwd, data["dates"], n_folds=args.folds, horizon=args.horizon, l2=args.l2,
+        names=data["names"],
     )
     print(f"{args.symbol}: {len(data['X'])} rows, {len(data['names'])} features, "
           f"positive rate {data['positive_rate']:.1%}, horizon {args.horizon} sessions")
@@ -447,6 +448,8 @@ def cmd_ml(args) -> int:
         )
     print(f"median AUC {result['median_auc']:.3f} | top-decile mean {result['mean_top_decile_return']:+.2%} "
           f"vs unconditional {result['mean_unconditional_return']:+.2%}")
+    if result.get("mean_sma200_return") is not None:
+        print(f"trend baseline (hold only above SMA200): {result['mean_sma200_return']:+.2%}")
     print(f"verdict: {result['verdict'].upper()}")
     print(result["rule"])
     for caveat in result["caveats"]:

@@ -75,6 +75,7 @@ def walk_forward(
     horizon: int = 20,
     embargo: int = 5,
     l2: float = 1.0,
+    names: list[str] | None = None,
 ) -> dict:
     """Purged, embargoed, forward-only walk-forward evaluation."""
     n = len(X)
@@ -107,9 +108,23 @@ def walk_forward(
         top_n = max(1, len(order) // 10)
         top_returns = [test_returns[i] for i in order[:top_n]]
 
+        # Trend baseline on the same test block: hold only on days the price was
+        # above its 200-day average. Without it, "the model beat the average day"
+        # says nothing, because a simple trend filter can do that too.
+        sma_return = None
+        sma_share = None
+        if names and "above_sma200" in names:
+            col = names.index("above_sma200")
+            mask = [i for i in range(len(test_returns)) if design[test_start + i, col] > 0.5]
+            sma_share = len(mask) / len(test_returns) if test_returns else None
+            if mask:
+                sma_return = float(np.mean([test_returns[i] for i in mask]))
+
         folds.append(
             {
                 "fold": k,
+                "sma200_return": sma_return,
+                "sma200_share": sma_share,
                 "train_rows": int(train_end),
                 "test_rows": int(test_end - test_start),
                 "test_start": dates[test_start],
@@ -133,6 +148,8 @@ def walk_forward(
     median_auc = sorted(aucs)[len(aucs) // 2] if aucs else None
     mean_top = sum(f["top_decile_return"] for f in folds) / len(folds)
     mean_uncond = sum(f["unconditional_return"] for f in folds) / len(folds)
+    sma_returns = [f["sma200_return"] for f in folds if f.get("sma200_return") is not None]
+    mean_sma = (sum(sma_returns) / len(sma_returns)) if sma_returns else None
     beats_baseline = mean_top > mean_uncond
 
     if median_auc is None:
@@ -150,15 +167,20 @@ def walk_forward(
         "median_auc": median_auc,
         "mean_top_decile_return": mean_top,
         "mean_unconditional_return": mean_uncond,
+        "mean_sma200_return": mean_sma,
         "beats_unconditional": beats_baseline,
         "verdict": verdict,
         "rule": (
             "Skill requires the median out-of-sample AUC to exceed 0.55 AND the top-decile mean return to "
-            "beat the unconditional mean return in the same blocks. Otherwise the report says so."
+            "beat the unconditional mean return in the same blocks. The unconditional return is the "
+            "always-up baseline (hold every day); the SMA200 baseline holds only above the 200-day average "
+            "and is printed next to it, because a trend filter can beat the average day on its own."
         ),
         "caveats": [
             f"{len(folds)} folds, purge {horizon} rows (the label horizon), embargo {embargo} rows.",
-            "Price and volume features only: no filing, news or fundamental features until the snapshot store exists.",
+            ("Price and volume features only: no filing, news or fundamental features until the snapshot store exists."
+             if not names or "has_report" not in names else
+             "Features come from the snapshot store as-of each day; a symbol with no report yet is flagged, not filled."),
             "AUC above 0.55 is a weak bar on purpose. A stronger claim needs more folds and more symbols.",
             "The model does not place orders. A score is a probability, not a recommendation.",
         ],
