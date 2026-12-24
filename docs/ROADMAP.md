@@ -98,6 +98,35 @@ that flatters every long-only number here), and a reason to believe the 2023-25
 effect is not a regime that has ended.
 
 
+### Ten years instead of five (same basket, 8 folds)
+
+The 5-year run above says "no edge today". The 10-year run says why: the skill is
+real but it fails in specific regimes. 22,330 pooled rows, 8 folds:
+
+| fold | test window | AUC (logistic / gbm) | top decile | best baseline | edge |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2019-01 .. 2019-12 | 0.455 / 0.484 | +3.80% | +2.41% | +1.39% |
+| 2 | 2019-12 .. 2020-12 | 0.564 / 0.576 | +3.61% | +1.95% | +1.66% |
+| 3 | 2020-12 .. 2021-12 | 0.552 / 0.557 | +9.70% | +2.61% | +7.09% |
+| 4 | 2021-12 .. 2022-12 | 0.504 / 0.524 | -0.59% | -0.15% | -0.44% |
+| 5 | 2022-12 .. 2023-12 | 0.604 / 0.638 | +7.54% | +1.77% | +5.77% |
+| 6 | 2023-12 .. 2024-12 | 0.581 / 0.568 | +5.66% | +1.96% | +3.69% |
+| 7 | 2024-12 .. 2025-12 | 0.601 / 0.594 | +6.48% | +1.13% | +5.35% |
+| 8 | 2025-12 .. 2026-11 | 0.462 / 0.469 | -0.49% | +1.07% | -1.56% |
+
+Six of eight folds have a positive edge; the average is +2.88% (logistic) and
++2.34% (gbm) over the best baseline. The two failures are not random: fold 4 is
+the 2022 drawdown year and fold 8 is the last twelve months, where AUC falls
+below 0.5 and the top decile loses to holding.
+
+So the honest verdict is narrower than "no edge" and much narrower than "edge":
+the ranking has carried information across most of the last decade, it is weak
+(AUC around 0.56-0.60), it disappears in falling or regime-changing markets, and
+**it is absent in the most recent year**. That is not something to trade, and it
+is not published as a recommendation. Anything stronger needs delisted names and
+a longer, cleaner history than Yahoo provides.
+
+
 ## The four layers
 
 | Layer | Status | Notes |
