@@ -27,12 +27,23 @@ halal verdict does not make it a good trade.
 | # | Layer | Status | Where |
 | --- | --- | --- | --- |
 | 1 | **Sharia screening** - business activity, seven ratios from two published standards, purification | working | `hs/sharia.py`, `hs/purification.py` |
-| 2 | **Machine learning trend score** - probability of direction from the factor set | planned, documented | [docs/ML-PLAN.md](docs/ML-PLAN.md) |
+| 2 | **Machine learning trend score** - pooled walk-forward, logistic vs gradient boosting, three baselines, verdict in money terms | built, **no edge today** (measured) | `hs/ml/compare.py`, `python -m hs mlab`, [docs/ROADMAP.md](docs/ROADMAP.md) |
 | 3 | **Analysis** - technical and factor analysis, news events, dated events, measured prediction | working | `hs/trend.py`, `hs/news.py`, `hs/calendar.py`, `hs/forecast.py` |
 | 4 | **Capital management** - position size from risk and stop, risk per trade, daily loss limit, drawdown limit, allocation | working | `hs/risk.py` |
 
-Layer 3's prediction is deliberately a **measured base rate** until layer 2
-exists: the historical frequency of an up move on days that looked like today,
+Layer 2 is measured, not promised: on ten US names over ten years the ranking
+carried information in most folds (median AUC around 0.56-0.60) but not in the
+last twelve months, and on the Saudi and Egyptian baskets it showed no rank skill
+at all. The tables and the caveats are in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+An **experimental** candle forecaster (Kronos, MIT) also lives here, behind
+`python -m hs kronos`, because Abdo asked for it. Measured against a persistence
+baseline it loses at every horizon on AAPL and 2222.SR, and wins one cell out of
+nine on COMI.CA. It is not a signal, it is not in any default path, and it does
+not touch screening, purification, zakat or entry/exit: [docs/KRONOS.md](docs/KRONOS.md).
+
+Layer 3's prediction is deliberately a **measured base rate** where layer 2 has
+no edge: the historical frequency of an up move on days that looked like today,
 with the sample size, a 95% interval, and the unconditional rate beside it.
 When the interval overlaps the unconditional rate the report prints "no edge
 measured". No probability is printed without that measurement.
