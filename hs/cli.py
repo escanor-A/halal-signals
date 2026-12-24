@@ -490,7 +490,11 @@ def cmd_kronos(args) -> int:
         print(why)
         print("this layer stays off until that is installed; it is not part of screening, purification or zakat.")
         return 1
-    predictor = kf.load_predictor(args.model, repo_path=args.repo)
+    try:
+        predictor = kf.load_predictor(args.model, repo_path=args.repo)
+    except Exception as exc:
+        print(exc)
+        return 1
     result = kf.evaluate(args.symbol, dates=args.dates, horizon=args.horizon, lookback=args.lookback,
                          range_=args.range, cost=args.cost, predictor=predictor,
                          progress=lambda i, n: print(f"  forecasting {i}/{n}", end="\r", flush=True))

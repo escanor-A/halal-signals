@@ -145,7 +145,14 @@ def load_predictor(model_name: str = DEFAULT_MODEL, tokenizer_name: str = DEFAUL
 
     if repo_path and repo_path not in sys.path:
         sys.path.insert(0, repo_path)
-    from model import Kronos, KronosPredictor, KronosTokenizer
+    try:
+        from model import Kronos, KronosPredictor, KronosTokenizer
+    except ImportError as exc:
+        raise RuntimeError(
+            "the Kronos code is not on the path. Clone it once and pass its folder:\n"
+            "  git clone https://github.com/shiyu-coder/Kronos /tmp/kronos\n"
+            "  python -m hs kronos AAPL --dates 40 --repo /tmp/kronos"
+        ) from exc
 
     tokenizer = KronosTokenizer.from_pretrained(tokenizer_name)
     model = Kronos.from_pretrained(model_name)
