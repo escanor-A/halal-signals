@@ -107,6 +107,20 @@ a proxy in every report, and lets you override it with the real split:
 { "business": { "prohibited_revenue_pct": 0.0, "source": "10-K segment note, FY2025" } }
 ```
 
+**The real revenue split.** The SIC proxy is the fallback. If you can read the
+segment note, the screen uses your numbers instead:
+
+```bat
+python -m hs split my-split.json          # check the arithmetic first
+python -m hs screen 2222.SR --override my-split.json
+```
+
+The file lists each activity, its revenue, whether it is prohibited, and the
+source you took it from. The screen then compares the prohibited share with
+MSCI's 5% limit. If the segments cover less than 95% of the reported revenue,
+the answer is `review`, not `pass`: the missing part could change it.
+`examples/revenue-split.example.json` is an empty template on purpose.
+
 **Financial ratios.** Seven rules, each with the paragraph it comes from:
 
 | Standard | Ratio | Limit |
@@ -389,6 +403,7 @@ halal-signals/
 │   ├── fundamentals.py   EDGAR and Yahoo providers, provenance for every field
 │   ├── tradability.py    liquidity and freshness filter
 │   ├── sharia.py         AAOIFI + MSCI rules, activity proxy, purification
+│   ├── revenue_split.py  business screen from a supplied segment split
 │   ├── valuation.py      multiples, DCF, input sources
 │   ├── trend.py          momentum, filings, news, startup radar
 │   ├── technical.py      indicators, swing-based levels, multi-timeframe

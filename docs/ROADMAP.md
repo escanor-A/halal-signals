@@ -79,7 +79,7 @@ The features the model will eat, with the leakage rule for each, are listed in
 
 - [ ] Parse Form D XML for offering size and industry (the feed only gives links today)
 - [ ] Parse Form 4 XML for insider transaction amounts
-- [ ] Revenue-split input file: let the user paste segment revenue from the 10-K and screen on it
+- [x] Revenue-split input file: segment revenue from the 10-K, screened against the 5% rule, with a review state when coverage is incomplete
 - [ ] MSCI M-Series thresholds (average market cap denominator, 49% receivables)
 - [ ] Egyptian and Saudi fundamentals from the exchange filings (Tadawul, EGX) instead of Yahoo
 - [ ] Dividend events from the Yahoo chart API, wired into the purification section

@@ -209,8 +209,20 @@ class ActivityResult:
 
 
 def business_activity(fund: Fundamentals, override: dict | None = None) -> ActivityResult:
-    """First-pass business screen from the SEC SIC code (US filers only)."""
+    """Business screen: a supplied revenue split wins over the SIC proxy."""
     override = override or {}
+    if override.get("segments"):
+        from . import revenue_split
+
+        split = revenue_split.evaluate(override, reported_revenue=fund.get("revenue"))
+        shaped = revenue_split.to_activity_result(split)
+        return ActivityResult(
+            status=shaped["status"],
+            matches=shaped["matches"],
+            sic=fund.sic,
+            sic_description=shaped["sic_description"],
+            note=shaped["note"],
+        )
     if override.get("prohibited_revenue_pct") is not None:
         pct = float(override["prohibited_revenue_pct"])
         source = override.get("source", "manual input")

@@ -30,6 +30,7 @@ from . import (
     presets,
     purification,
     report,
+    revenue_split,
     strategies,
     technical,
     risk,
@@ -447,6 +448,24 @@ def cmd_ml(args) -> int:
     return 0
 
 
+def cmd_split(args) -> int:
+    data = revenue_split.load(args.file)
+    result = revenue_split.evaluate(data)
+    print(f"{data.get('symbol','?')} - revenue split for {result.period or 'the supplied period'}")
+    print(f"source: {result.source_name or 'not named'} <{result.source_url or 'no url'}>")
+    for segment in result.segments:
+        flag = "PROHIBITED" if segment["prohibited"] else "clean"
+        print(f"  {segment['activity']:<40s} {segment['revenue']:>18,.0f}  {flag}")
+    print()
+    print(f"prohibited share: {result.prohibited_share:.2%}" if result.prohibited_share is not None else "prohibited share: n/a")
+    print(f"limit: {result.threshold:.0%} (MSCI section 2.1) <{result.threshold_source}>")
+    print(f"status: {result.status.upper()}")
+    print(result.detail)
+    if args.json:
+        print(json.dumps(result.__dict__, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_market(args) -> int:
     from . import market_backtest
 
@@ -742,6 +761,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offline", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_strategies)
+
+    p = sub.add_parser("split", help="check a hand-built revenue split against the 5% rule")
+    p.add_argument("file")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_split)
 
     p = sub.add_parser("market", help="one market's strategies on its own basket of real symbols")
     p.add_argument("market", choices=["US", "SA", "EG"])

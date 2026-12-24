@@ -355,6 +355,75 @@ class TestMarkets(unittest.TestCase):
         self.assertIn("no measured edge", market_backtest._verdict([]))
 
 
+class TestRevenueSplit(unittest.TestCase):
+    def _data(self, segments, **extra):
+        base = {"symbol": "TEST", "period": "2025-12-31", "source_name": "10-K segment note",
+                "source_url": "https://example.com", "currency": "USD", "segments": segments}
+        base.update(extra)
+        return base
+
+    def test_above_five_percent_is_excluded(self):
+        from hs import revenue_split
+
+        data = self._data([
+            {"activity": "oil", "revenue": 900, "prohibited": False},
+            {"activity": "banking", "revenue": 100, "prohibited": True, "category": "Conventional banking"},
+        ])
+        result = revenue_split.evaluate(data)
+        self.assertEqual(result.status, "exclude")
+        self.assertAlmostEqual(result.prohibited_share, 0.10)
+
+    def test_below_five_percent_passes(self):
+        from hs import revenue_split
+
+        data = self._data([
+            {"activity": "oil", "revenue": 990, "prohibited": False},
+            {"activity": "banking", "revenue": 10, "prohibited": True},
+        ])
+        self.assertEqual(revenue_split.evaluate(data).status, "pass")
+
+    def test_partial_coverage_is_review_not_a_pass(self):
+        from hs import revenue_split
+
+        data = self._data([
+            {"activity": "oil", "revenue": 500, "prohibited": False},
+            {"activity": "banking", "revenue": 10, "prohibited": True},
+        ])
+        result = revenue_split.evaluate(data, reported_revenue=2000)
+        self.assertEqual(result.status, "review")
+        self.assertAlmostEqual(result.coverage, 0.255)
+
+    def test_zero_revenue_is_unknown(self):
+        from hs import revenue_split
+
+        data = self._data([{"activity": "oil", "revenue": 0, "prohibited": False}])
+        self.assertEqual(revenue_split.evaluate(data).status, "unknown")
+
+    def test_negative_revenue_is_refused(self):
+        from hs import revenue_split
+
+        data = self._data([{"activity": "oil", "revenue": -5, "prohibited": False}])
+        with self.assertRaises(ValueError):
+            revenue_split.evaluate(data)
+
+    def test_screen_uses_the_supplied_split_over_the_sic_proxy(self):
+        from hs import sharia
+
+        f = fund(total_assets=100, total_debt=5, cash=5, cash_and_interest_securities=5,
+                 receivables=5, revenue=1000, interest_income=1)
+        f.sic = "1311"  # crude petroleum: not a prohibited code
+        f.market_cap = 500
+        override = {
+            "segments": [
+                {"activity": "oil", "revenue": 800, "prohibited": False},
+                {"activity": "banking", "revenue": 200, "prohibited": True, "category": "Conventional banking"},
+            ]
+        }
+        result = sharia.screen(f, business_override=override)
+        self.assertEqual(result.activity.status, "exclude")
+        self.assertTrue(result.verdict.startswith("EXCLUDED"))
+
+
 class TestBatch(unittest.TestCase):
     def test_row_has_every_column_and_notes_missing_fields(self):
         from hs import sharia, tradability

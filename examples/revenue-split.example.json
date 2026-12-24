@@ -1,0 +1,12 @@
+{
+  "_note": "TEMPLATE ONLY. The numbers below are zeros on purpose: fill them from the company's own segment note and cite it. Do not copy numbers from anywhere else.",
+  "symbol": "2222.SR",
+  "period": "YYYY-MM-DD",
+  "source_name": "Annual report, segment note (fill in the note number)",
+  "source_url": "https://",
+  "currency": "SAR",
+  "segments": [
+    { "activity": "main business activity", "revenue": 0, "prohibited": false },
+    { "activity": "any prohibited activity (banking, alcohol, ...)", "revenue": 0, "prohibited": true, "category": "Conventional banking" }
+  ]
+}
