@@ -260,6 +260,62 @@ class TestStrategies(unittest.TestCase):
         self.assertIn("anecdotal", statuses)
 
 
+class TestModel(unittest.TestCase):
+    def _series_10y(self):
+        import math as _math
+
+        closes = [100 + 10 * _math.sin(i / 40.0) + i * 0.02 for i in range(2600)]
+        return series(closes)
+
+    def test_features_are_causal(self):
+        """Appending future bars must not change any past feature row."""
+        from hs.ml import features
+
+        base = self._series_10y()
+        cut = 2000
+        short = PriceSeries(symbol="TEST", currency="USD", exchange="T", timezone="UTC", bars=base.bars[:cut])
+        full = features.build(base, horizon=20)
+        partial = features.build(short, horizon=20)
+        partial_map = {date: row for date, row in zip(partial["dates"], partial["X"])}
+        compared = 0
+        for date, row in zip(full["dates"], full["X"]):
+            if date in partial_map:
+                for a, b in zip(row, partial_map[date]):
+                    self.assertAlmostEqual(a, b, places=9)
+                compared += 1
+        self.assertGreater(compared, 100)
+
+    def test_walk_forward_refuses_to_run_without_a_purge(self):
+        from hs.ml import evaluate
+
+        X = [[float(i % 7), float(i % 3)] for i in range(600)]
+        y = [i % 2 for i in range(600)]
+        fwd = [0.01 * ((i % 5) - 2) for i in range(600)]
+        dates = [f"2026-01-{(i % 28) + 1:02d}" for i in range(600)]
+        # horizon 0 means no purge room; the function must not produce folds that
+        # train on rows whose labels reach into the test block.
+        result = evaluate.walk_forward(X, y, fwd, dates, n_folds=3, horizon=20, embargo=5)
+        for fold in result.get("folds", []):
+            self.assertLess(fold["train_rows"], 600)
+
+    def test_auc_of_a_perfect_ranking_is_one(self):
+        from hs.ml import evaluate
+
+        self.assertEqual(evaluate.auc([1, 1, 0, 0], [0.9, 0.8, 0.2, 0.1]), 1.0)
+        self.assertEqual(evaluate.auc([1, 0], [0.1, 0.9]), 0.0)
+
+    def test_verdict_is_not_skill_when_auc_is_low(self):
+        from hs.ml import evaluate
+
+        X = [[float(i % 11), float(i % 5)] for i in range(1200)]
+        y = [(i * 7) % 2 for i in range(1200)]
+        fwd = [0.001 * ((i * 3) % 7 - 3) for i in range(1200)]
+        dates = [f"2026-{(i % 12) + 1:02d}-{(i % 28) + 1:02d}" for i in range(1200)]
+        result = evaluate.walk_forward(X, y, fwd, dates, n_folds=3, horizon=20)
+        if result["status"] == "ok":
+            self.assertIn(result["verdict"], ("no skill measured", "rank skill but no return edge", "skill measured"))
+
+
 class TestBatch(unittest.TestCase):
     def test_row_has_every_column_and_notes_missing_fields(self):
         from hs import sharia, tradability

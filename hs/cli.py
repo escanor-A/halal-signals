@@ -401,6 +401,43 @@ def cmd_trend(args) -> int:
     return 0
 
 
+def cmd_ml(args) -> int:
+    from .ml import evaluate as ml_eval
+    from .ml import features as ml_features
+
+    series = prices.fetch(args.symbol, range_=args.range, offline=args.offline)
+    data = ml_features.build(series, horizon=args.horizon, cost=args.cost)
+    if data["status"] != "ok":
+        print(f"{args.symbol}: {data['detail']}")
+        return 1
+    forward = ml_features.labels_forward_returns(series, horizon=args.horizon)
+    fwd = [forward[date] for date in data["dates"]]
+    result = ml_eval.walk_forward(
+        data["X"], data["y"], fwd, data["dates"], n_folds=args.folds, horizon=args.horizon, l2=args.l2
+    )
+    print(f"{args.symbol}: {len(data['X'])} rows, {len(data['names'])} features, "
+          f"positive rate {data['positive_rate']:.1%}, horizon {args.horizon} sessions")
+    if result["status"] != "ok":
+        print(result.get("detail", result["status"]))
+        return 1
+    print(f"{'fold':>4} {'test window':>25} {'rows':>5} {'AUC':>6} {'Brier':>6} {'base':>6} {'top10 ret':>10} {'uncond':>7}")
+    for fold in result["folds"]:
+        print(
+            f"{fold['fold']:>4} {fold['test_start'] + '..' + fold['test_end']:>25} {fold['test_rows']:>5} "
+            f"{(fold['auc'] or 0):>6.3f} {(fold['brier'] or 0):>6.3f} {fold['base_rate_test']:>6.3f} "
+            f"{fold['top_decile_return']:>10.2%} {fold['unconditional_return']:>7.2%}"
+        )
+    print(f"median AUC {result['median_auc']:.3f} | top-decile mean {result['mean_top_decile_return']:+.2%} "
+          f"vs unconditional {result['mean_unconditional_return']:+.2%}")
+    print(f"verdict: {result['verdict'].upper()}")
+    print(result["rule"])
+    for caveat in result["caveats"]:
+        print(f"- {caveat}")
+    if args.json:
+        print(json.dumps({"features": data["names"], "result": result}, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_presets(args) -> int:
     for row in presets.summary_table():
         print(f"{row['id']:8s} risk/trade {row['risk_per_trade']:.2%}  max position {row['max_position']:.0%}  "
@@ -671,6 +708,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offline", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_strategies)
+
+    p = sub.add_parser("ml", help="trend-score model: walk-forward evaluation, purge and embargo")
+    p.add_argument("symbol")
+    p.add_argument("--range", default="10y")
+    p.add_argument("--horizon", type=int, default=20)
+    p.add_argument("--cost", type=float, default=0.002)
+    p.add_argument("--folds", type=int, default=5)
+    p.add_argument("--l2", type=float, default=1.0)
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_ml)
 
     p = sub.add_parser("presets", help="capital-management presets, with sources and their status")
     p.add_argument("--detail", default=None, help="preset id to print in full: bnf, cis, project")
