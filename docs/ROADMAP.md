@@ -13,7 +13,40 @@
 - [x] A long-only trend rule with next-bar fills, costs and honest caveats
 - [x] Markdown report per symbol, offline test suite, Egyptian Arabic walkthrough
 
-## Next
+## Phase 2 - machine learning (planned, not built)
+
+Full plan: [ML-PLAN.md](ML-PLAN.md).
+
+The goal is a **trend score**: a probability that the price is higher 20
+sessions from now, learned from the factors already in `hs/trend.py` plus the
+fundamentals in `hs/fundamentals.py`. It is not a recommendation and it never
+places an order; execution stays manual on a demo account.
+
+The order of work matters, because a model trained before the data pipeline is
+trustworthy learns the pipeline's bugs:
+
+1. **M1 - daily snapshot store** (`hs/store.py`, SQLite): prices, filings, news
+   and Form D, saved every day. News and Form D have no free history, so the
+   clock only starts when this ships.
+2. **M2 - point-in-time feature builder** (`hs/features.py`): every feature
+   takes an `as_of` date. A test asserts that appending future rows changes no
+   past feature value.
+3. **M3 - walk-forward harness** with purge (20 sessions = label horizon) and
+   embargo (5 sessions). No shuffling, no random splits.
+4. **M4 - logistic regression first**, then gradient boosting; calibrated
+   probabilities; compared against three baselines (always-up, buy and hold,
+   the SMA200 breakout rule already in `hs/backtest.py`).
+5. **M5 - a universe of 50+ symbols** for a pooled model, with the
+   survivorship caveat printed alongside every result.
+
+Ship rule: median out-of-sample AUC above 0.55 and a top-decile return that
+survives the 20 bps cost. Otherwise the model is documented as a negative
+result and not published as a signal.
+
+The features the model will eat, with the leakage rule for each, are listed in
+[ML-PLAN.md section 3](ML-PLAN.md#3-features-the-model-will-eat).
+
+## Next (foundation work that unblocks phase 2)
 
 - [ ] Parse Form D XML for offering size and industry (the feed only gives links today)
 - [ ] Parse Form 4 XML for insider transaction amounts
@@ -22,6 +55,7 @@
 - [ ] Egyptian and Saudi fundamentals from the exchange filings (Tadawul, EGX) instead of Yahoo
 - [ ] Dividend events from the Yahoo chart API, wired into the purification section
 - [ ] Walk-forward parameter test instead of one in-sample run
+- [ ] Form D and Form 4 XML parsing (amounts), which feeds both the trend report and the ML features
 - [ ] A small local database so daily runs build history instead of overwriting a report
 
 ## Explicitly out of scope

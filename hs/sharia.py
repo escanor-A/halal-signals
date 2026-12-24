@@ -235,7 +235,7 @@ def business_activity(fund: Fundamentals, override: dict | None = None) -> Activ
                 sic_description=fund.sic_description,
                 note=(
                     "No industry classification from this provider. Business activity cannot be "
-                    "screened from nothing; supply the revenue split manually (--business-file)."
+                    "screened from nothing; supply the revenue split manually with a JSON override file passed to --override (see README, section 'When a field is missing')."
                 ),
             )
         matches = []

@@ -146,6 +146,29 @@ survivorship correction. A backtest is a description of the past.
 There is no execution path in this repository. Abdo places trades by hand on a
 demo account; nothing here can send an order.
 
+## Machine learning (planned)
+
+The next phase turns these factors into one **trend score**: a probability that
+the price is higher 20 sessions from now. It is not built yet, and the plan is
+written down before the code so the leakage rules are decided in advance:
+[docs/ML-PLAN.md](docs/ML-PLAN.md).
+
+The short version:
+
+- Features come from what already exists here: momentum, filing dates, news
+  counts, Form D activity, and the fundamentals ratios.
+- Every feature is computed as of a date, using only what was knowable then.
+  A 10-K filed in February changes a feature in February, not in December.
+- Evaluation is walk-forward with a 20-session purge and a 5-session embargo.
+  No shuffling, no random splits, no tuning on the test block.
+- Baselines to beat: always-up, buy and hold, and the SMA200 breakout rule in
+  `hs/backtest.py`.
+- Ship rule: median out-of-sample AUC above 0.55 and a top-decile return that
+  survives costs. Otherwise the result is published as a negative one.
+
+A score is not a recommendation and not a target price. Execution stays manual,
+on a demo account.
+
 ## Data sources
 
 | Data | Source | Free | Key |
