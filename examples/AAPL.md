@@ -1,6 +1,6 @@
 # AAPL - Apple Inc.
 
-Generated 2026-12-24T21:13:08 by halal-signals 0.2.0
+Generated 2026-12-24T21:15:18 by halal-signals 0.2.0
 
 Educational tool. It is not a recommendation, not a fatwa, and it does not place orders.
 
@@ -300,6 +300,39 @@ Assumed account: 50,000. Entry 345.6700, stop 326.3543 (5.59% away), from a 3.0x
 
 
 Sizing comes from the stop distance, never from conviction. The percentages are project defaults in `config.json`; change them to your own and the numbers follow.
+
+## 7c. Strategies: rules, out-of-sample record, and what fired
+
+_1 of 4 strategies have their entry rule true on 2026-12-24._
+
+| Strategy | Rule (entry) | In-sample | Out-of-sample | Verdict |
+| --- | --- | --- | --- | --- |
+| trend_ma_macd | close > SMA(200) AND SMA(50) > SMA(200) AND MACD crosses above its signal line on this bar | 41 trades, 54.66% | 14 trades, 8.26%, win 42.86% | profitable out of sample |
+| breakout_20d_volume | close > highest high of the previous 20 sessions AND volume > 1.5 x 20-session average volume | 14 trades, 7.33% | 6 trades, 2.75%, win 66.67% | profitable out of sample |
+| pullback_uptrend | close > SMA(200) AND close < SMA(20) AND RSI(14) < 45 | 37 trades, -10.36% | 15 trades, 6.41%, win 40.00% | profitable out of sample |
+| reversion_rsi30 | RSI(14) < 30 AND close > SMA(200) x 0.9 (not in a collapse) | 8 trades, -14.37% | 5 trades, 4.27%, win 60.00% | profitable out of sample |
+
+Stops and exits for each rule:
+
+- **trend_ma_macd**: stop entry - 3 x ATR(14); exit close < SMA(50) OR MACD crosses below its signal line
+- **breakout_20d_volume**: stop entry - 2 x ATR(14); exit close < lowest low of the previous 10 sessions
+- **pullback_uptrend**: stop entry - 2 x ATR(14); exit RSI(14) > 60 OR close < SMA(200)
+- **reversion_rsi30**: stop entry - 1.5 x ATR(14); exit RSI(14) > 55 OR close > SMA(20)
+
+### What fired on the last bar
+
+**Trend: price above SMA(200), SMA(50) above SMA(200), MACD crossing up**
+
+- rule that fired: close > SMA(200) AND SMA(50) > SMA(200) AND MACD crosses above its signal line on this bar
+- entry 345.6700 USD, stop 325.7814, 2R 385.4473, 3R 405.3359
+- out-of-sample record: 14 trades, 8.26%, win rate 42.86% - profitable out of sample
+
+A recommendation here is a rule that fired plus its measured record. It is analysis, not an order, and no return is promised. A strategy that lost out of sample is shown as losing.
+
+- Long only, next-bar fills, costs charged per side; the same caveats as hs/backtest.py.
+- Parameters were chosen on the in-sample window; the out-of-sample result is the one that counts.
+- 14 out-of-sample trades is a small sample: one good month can flip the sign.
+- No execution. A recommendation is a description of a rule that fired, not an order.
 
 ## 8. Where every number came from
 

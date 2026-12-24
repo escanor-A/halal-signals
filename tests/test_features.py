@@ -207,6 +207,59 @@ class TestTechnical(unittest.TestCase):
             self.assertNotIn(banned, text)
 
 
+class TestStrategies(unittest.TestCase):
+    def test_every_strategy_states_entry_exit_and_stop(self):
+        from hs import strategies
+
+        for strategy in strategies.STRATEGIES:
+            self.assertTrue(strategy.entry_rule)
+            self.assertTrue(strategy.exit_rule)
+            self.assertTrue(strategy.stop_rule)
+            self.assertIn(strategy.kind, ("trend", "breakout", "pullback", "reversion"))
+
+    def test_out_of_sample_window_is_after_the_split(self):
+        from hs import strategies
+
+        closes = [100 + (i % 13) * 0.7 for i in range(900)]
+        result = strategies.evaluate(strategies.TrendFollowing(), series(closes), split=0.7)
+        split_date = result["split_date"]
+        for trade in result["out_of_sample"]["trades"]:
+            self.assertGreaterEqual(trade.entry_date, split_date)
+
+    def test_no_trades_reports_none_not_zero(self):
+        from hs import strategies
+
+        result = strategies.evaluate(strategies.TrendFollowing(), series([100.0] * 500), split=0.7)
+        self.assertEqual(result["out_of_sample"]["metrics"]["trades"], 0)
+        self.assertIsNone(result["out_of_sample"]["metrics"]["win_rate"])
+        self.assertIn("no trades", result["out_of_sample"]["metrics"]["note"])
+
+    def test_stop_is_below_the_entry(self):
+        from hs import strategies
+
+        closes = [100 + (i % 17) for i in range(600)]
+        for strategy in strategies.STRATEGIES:
+            signal = strategies.current_signal(strategy, series(closes))
+            if signal["fired"]:
+                self.assertLess(signal["stop"], signal["entry"])
+
+    def test_presets_carry_sources_and_status(self):
+        from hs import presets
+
+        for preset in presets.PRESETS.values():
+            self.assertTrue(preset.rules)
+            for rule in preset.rules:
+                self.assertIn(rule.status, ("documented", "anecdotal", "translation"))
+                self.assertTrue(rule.source_url.startswith("http"))
+            self.assertIn("backtest", preset.caution.lower())
+
+    def test_bnf_marks_the_threshold_as_anecdotal(self):
+        from hs import presets
+
+        statuses = {rule.status for rule in presets.get("bnf").rules}
+        self.assertIn("anecdotal", statuses)
+
+
 class TestBatch(unittest.TestCase):
     def test_row_has_every_column_and_notes_missing_fields(self):
         from hs import sharia, tradability

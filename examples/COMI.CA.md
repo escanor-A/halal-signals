@@ -1,6 +1,6 @@
 # COMI.CA - Commercial International Bank Egypt (CIB) S.A.E.
 
-Generated 2026-12-24T21:13:11 by halal-signals 0.2.0
+Generated 2026-12-24T21:15:31 by halal-signals 0.2.0
 
 Educational tool. It is not a recommendation, not a fatwa, and it does not place orders.
 
@@ -292,6 +292,33 @@ Assumed account: 50,000. Entry 129.9700, stop 123.5457 (4.94% away), from a 3.0x
 - Capped by the maximum position size, not by the risk budget.
 
 Sizing comes from the stop distance, never from conviction. The percentages are project defaults in `config.json`; change them to your own and the numbers follow.
+
+## 7c. Strategies: rules, out-of-sample record, and what fired
+
+_No strategy has its entry rule true on 2026-12-23._
+
+| Strategy | Rule (entry) | In-sample | Out-of-sample | Verdict |
+| --- | --- | --- | --- | --- |
+| trend_ma_macd | close > SMA(200) AND SMA(50) > SMA(200) AND MACD crosses above its signal line on this bar | 25 trades, 5.22% | 15 trades, -4.09%, win 13.33% | losing out of sample |
+| breakout_20d_volume | close > highest high of the previous 20 sessions AND volume > 1.5 x 20-session average volume | 13 trades, 75.20% | 10 trades, -0.29%, win 30.00% | losing out of sample |
+| pullback_uptrend | close > SMA(200) AND close < SMA(20) AND RSI(14) < 45 | 23 trades, 9.73% | 9 trades, 32.82%, win 55.56% | profitable out of sample |
+| reversion_rsi30 | RSI(14) < 30 AND close > SMA(200) x 0.9 (not in a collapse) | 16 trades, -12.24% | 5 trades, -0.64%, win 40.00% | losing out of sample |
+
+Stops and exits for each rule:
+
+- **trend_ma_macd**: stop entry - 3 x ATR(14); exit close < SMA(50) OR MACD crosses below its signal line
+- **breakout_20d_volume**: stop entry - 2 x ATR(14); exit close < lowest low of the previous 10 sessions
+- **pullback_uptrend**: stop entry - 2 x ATR(14); exit RSI(14) > 60 OR close < SMA(200)
+- **reversion_rsi30**: stop entry - 1.5 x ATR(14); exit RSI(14) > 55 OR close > SMA(20)
+
+No strategy's entry rule is true on the last bar.
+
+A recommendation here is a rule that fired plus its measured record. It is analysis, not an order, and no return is promised. A strategy that lost out of sample is shown as losing.
+
+- Long only, next-bar fills, costs charged per side; the same caveats as hs/backtest.py.
+- Parameters were chosen on the in-sample window; the out-of-sample result is the one that counts.
+- 15 out-of-sample trades is a small sample: one good month can flip the sign.
+- No execution. A recommendation is a description of a rule that fired, not an order.
 
 ## 8. Where every number came from
 

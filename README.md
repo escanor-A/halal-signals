@@ -158,6 +158,31 @@ One row per symbol, one column per ratio, plus a `notes` column that lists
 every field that could not be computed. A blank cell is never a pass: the notes
 column says why it is blank.
 
+## Strategies and recommendations
+
+```bat
+python -m hs strategies AAPL
+python -m hs presets --detail bnf
+python -m hs risk --account 50000 --entry 26.28 --stop 25.20 --preset bnf
+```
+
+Four strategies, each with its entry, exit and stop written in one sentence:
+trend (price above SMA200, SMA50 above SMA200, MACD crossing up), breakout
+(20-session high on 1.5x volume), pullback (uptrend, price dips below SMA20
+with RSI under 45), and reversion (RSI under 30 outside a collapse).
+
+Each is backtested on the first 70% of the history and then on the last 30%,
+which the parameters never saw. The report prints both halves with the number
+of trades, and the verdict says "losing out of sample" when it lost. On 10 years
+of Aramco data two of the four lose out of sample; on Apple all four were
+positive, on small samples of 5 to 15 trades. That is the honest picture: small
+samples, and a rule that works on one symbol can lose on another.
+
+A **recommendation** in this project is one sentence of facts: this strategy's
+entry rule is true on the last bar, here are its stop and 2R/3R targets from the
+rule, and here is what the rule did out of sample with the trade count. It is
+analysis, not an order, and no return is promised.
+
 ## Capital rules
 
 ```bat
@@ -341,6 +366,8 @@ halal-signals/
 │   ├── purification.py   dividends x non-permissible income share
 │   ├── zakat.py          two methods, live nisab, per-currency totals
 │   ├── risk.py           sizing, open risk, daily and drawdown limits
+│   ├── presets.py        capital presets, including BNF and CIS, with sources
+│   ├── strategies.py     four strategies, in-sample and out-of-sample
 │   ├── batch.py          many symbols, one CSV row each
 │   ├── backtest.py       one entry/exit rule, next-bar fills
 │   ├── report.py         Markdown assembly

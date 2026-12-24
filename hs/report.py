@@ -425,6 +425,56 @@ def build(symbol, tradability, screen, multiples, trend_block, backtest_block, g
             "defaults in `config.json`; change them to your own and the numbers follow.")
         add("")
 
+    # ---- 7c. strategies
+    strat = trend_block.get("strategies")
+    if strat:
+        add("## 7c. Strategies: rules, out-of-sample record, and what fired")
+        add("")
+        add(f"_{strat.get('summary','')}_")
+        add("")
+        add("| Strategy | Rule (entry) | In-sample | Out-of-sample | Verdict |")
+        add("| --- | --- | --- | --- | --- |")
+        for row in strat.get("rows", []):
+            evaluation = row["evaluation"]
+            strategy = evaluation["strategy"]
+            ins = evaluation["in_sample"]["metrics"]
+            oos = evaluation["out_of_sample"]["metrics"]
+            add(
+                f"| {strategy.id} | {strategy.entry_rule} | {ins['trades']} trades, {_pct(ins['total_return'])} | "
+                f"{oos['trades']} trades, {_pct(oos['total_return'])}, win {_pct(oos['win_rate'])} | {evaluation['verdict']} |"
+            )
+        add("")
+        add("Stops and exits for each rule:")
+        add("")
+        for row in strat.get("rows", []):
+            strategy = row["evaluation"]["strategy"]
+            add(f"- **{strategy.id}**: stop {strategy.stop_rule}; exit {strategy.exit_rule}")
+        add("")
+        if strat.get("firing"):
+            add("### What fired on the last bar")
+            add("")
+            for row in strat["firing"]:
+                signal = row["signal"]
+                evaluation = row["evaluation"]
+                oos = evaluation["out_of_sample"]["metrics"]
+                add(f"**{signal['strategy_name']}**")
+                add("")
+                add(f"- rule that fired: {signal['entry_rule']}")
+                add(f"- entry {_fmt(signal['entry'], 4)} {fund.currency}, stop {_fmt(signal['stop'], 4)}, "
+                    f"2R {_fmt(signal['target_2r'], 4)}, 3R {_fmt(signal['target_3r'], 4)}")
+                add(f"- out-of-sample record: {oos['trades']} trades, {_pct(oos['total_return'])}, "
+                    f"win rate {_pct(oos['win_rate'])} - {evaluation['verdict']}")
+                add("")
+        else:
+            add("No strategy's entry rule is true on the last bar.")
+            add("")
+        add("A recommendation here is a rule that fired plus its measured record. It is analysis, not an order, "
+            "and no return is promised. A strategy that lost out of sample is shown as losing.")
+        add("")
+        for caveat in (strat.get("rows", [{}])[0]["evaluation"]["caveats"] if strat.get("rows") else []):
+            add(f"- {caveat}")
+        add("")
+
     # ---- 8. data provenance
     add("## 8. Where every number came from")
     add("")

@@ -35,6 +35,9 @@
 - [x] News event tagging without an invented sentiment score
 - [x] Dated events: earnings, ex-dividend, FRED macro levels, manual events CSV
 - [x] Competitor survey: [COMPETITORS.md](COMPETITORS.md)
+- [x] Four strategies with written rules, in-sample and out-of-sample backtests
+- [x] Recommendations tied to the rule that fired, its stop, targets and record
+- [x] Capital presets for BNF and CIS with sources and documented/anecdotal/translation labels
 
 ## Phase 2 - machine learning (planned, not built)
 

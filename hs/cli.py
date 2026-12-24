@@ -26,8 +26,10 @@ from . import (
     calendar as calendar_mod,
     forecast as forecast_mod,
     news as news_mod,
+    presets,
     purification,
     report,
+    strategies,
     technical,
     risk,
     sharia,
@@ -109,6 +111,9 @@ def screen_one(symbol: str, args, config: dict) -> dict:
             "manual": calendar_mod.manual_events(getattr(args, "events", None)),
         },
         "forecast": forecast_mod.forecast(series, cost=(load_config().get("forecast") or {}).get("cost", 0.002)),
+        "strategies": strategies.scan(
+            series if len(series.bars) >= 1200 else prices.fetch(symbol, range_="10y", offline=args.offline)
+        ),
         "technical": (tech_analysis := technical.analyse(series)),
         "technical_reading": technical.reading(tech_analysis),
         "unavailable": [row for row in trend.availability() if row["status"] in ("not available", "partial")],
@@ -346,7 +351,10 @@ def cmd_batch(args) -> int:
 
 
 def cmd_risk(args) -> int:
-    config = load_config().get("risk")
+    if args.preset:
+        config = dict(presets.get(args.preset).risk)
+    else:
+        config = load_config().get("risk")
     positions = []
     if args.positions_file:
         positions = load_holdings(args.positions_file)
@@ -390,6 +398,64 @@ def cmd_trend(args) -> int:
         "news": trend.news(args.symbol, offline=args.offline),
     }
     print(json.dumps(block, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
+def cmd_presets(args) -> int:
+    for row in presets.summary_table():
+        print(f"{row['id']:8s} risk/trade {row['risk_per_trade']:.2%}  max position {row['max_position']:.0%}  "
+              f"open risk {row['max_open_risk']:.0%}  daily {row['daily_limit']:.0%}  drawdown {row['drawdown_limit']:.0%}  "
+              f"({row['documented_rules']} documented, {row['anecdotal_rules']} anecdotal, {row['translation_rules']} ours)")
+    if args.detail:
+        preset = presets.get(args.detail)
+        print(f"\n{preset.name}\n{preset.style}\n")
+        for rule in preset.rules:
+            print(f"[{rule.status}] {rule.text}\n    source: {rule.source} <{rule.source_url}>")
+        print(f"\ncaution: {preset.caution}")
+    print("\nNone of these is backtested here, and none of them is a claim that anyone makes money.")
+    return 0
+
+
+def cmd_strategies(args) -> int:
+    series = prices.fetch(args.symbol, range_=args.range, offline=args.offline)
+    result = strategies.scan(series, split=args.split)
+    print(result["summary"])
+    for row in result["rows"]:
+        evaluation = row["evaluation"]
+        oos = evaluation["out_of_sample"]["metrics"]
+        ins = evaluation["in_sample"]["metrics"]
+        print(
+            f"{evaluation['strategy'].id:22s} IS n={ins['trades']:2d} ret={ins['total_return']:+.1%} | "
+            f"OOS n={oos['trades']:2d} ret={oos['total_return']:+.1%} win={oos['win_rate']} | {evaluation['verdict']}"
+        )
+    for row in result["firing"]:
+        signal = row["signal"]
+        print(f"\nFIRED: {signal['strategy_name']}")
+        print(f"  rule: {signal['entry_rule']}")
+        print(f"  entry {signal['entry']:,.4f} | stop {signal['stop']:,.4f} | 2R {signal['target_2r']:,.4f} | 3R {signal['target_3r']:,.4f}")
+        print(f"  out-of-sample record: {row['evaluation']['out_of_sample']['metrics']['trades']} trades, "
+              f"{row['evaluation']['out_of_sample']['metrics']['total_return']:+.1%}, {row['evaluation']['verdict']}")
+    if args.json:
+        print(json.dumps(
+            {
+                "symbol": result["symbol"],
+                "summary": result["summary"],
+                "rows": [
+                    {
+                        "strategy": row["evaluation"]["strategy"].id,
+                        "verdict": row["evaluation"]["verdict"],
+                        "in_sample": row["evaluation"]["in_sample"]["metrics"],
+                        "out_of_sample": row["evaluation"]["out_of_sample"]["metrics"],
+                        "fired": row["signal"]["fired"],
+                        "signal": row["signal"],
+                    }
+                    for row in result["rows"]
+                ],
+            },
+            indent=2,
+            ensure_ascii=False,
+            default=str,
+        ))
     return 0
 
 
@@ -592,10 +658,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--stop", type=float, required=True)
     p.add_argument("--positions-file", dest="positions_file", default=None)
     p.add_argument("--equity-file", dest="equity_file", default=None)
+    p.add_argument("--preset", default=None, help="bnf, cis or project (see: python -m hs presets)")
     p.add_argument("--realised", type=float, default=0.0)
     p.add_argument("--open", type=float, default=0.0)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_risk)
+
+    p = sub.add_parser("strategies", help="four written strategies, their out-of-sample record and what fires today")
+    p.add_argument("symbol")
+    p.add_argument("--range", default="10y")
+    p.add_argument("--split", type=float, default=0.7)
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_strategies)
+
+    p = sub.add_parser("presets", help="capital-management presets, with sources and their status")
+    p.add_argument("--detail", default=None, help="preset id to print in full: bnf, cis, project")
+    p.set_defaults(func=cmd_presets)
 
     p = sub.add_parser("technical", help="indicators, levels and multi-timeframe agreement")
     p.add_argument("symbol")
