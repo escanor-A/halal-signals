@@ -16,6 +16,26 @@ from, and a field nobody can supply is printed as `unknown`, never as a pass.
 
 Arabic walkthrough, line by line: [SHARH-AR.md](SHARH-AR.md).
 Every rule and its source: [docs/SOURCES.md](docs/SOURCES.md).
+What the competing products do, feature by feature: [docs/COMPETITORS.md](docs/COMPETITORS.md).
+
+## The four layers
+
+The product is four layers, in this order. A layer never borrows authority
+from the one above it: a good trend score does not make a stock halal, and a
+halal verdict does not make it a good trade.
+
+| # | Layer | Status | Where |
+| --- | --- | --- | --- |
+| 1 | **Sharia screening** - business activity, seven ratios from two published standards, purification | working | `hs/sharia.py`, `hs/purification.py` |
+| 2 | **Machine learning trend score** - probability of direction from the factor set | planned, documented | [docs/ML-PLAN.md](docs/ML-PLAN.md) |
+| 3 | **Analysis** - technical and factor analysis, news events, dated events, measured prediction | working | `hs/trend.py`, `hs/news.py`, `hs/calendar.py`, `hs/forecast.py` |
+| 4 | **Capital management** - position size from risk and stop, risk per trade, daily loss limit, drawdown limit, allocation | working | `hs/risk.py` |
+
+Layer 3's prediction is deliberately a **measured base rate** until layer 2
+exists: the historical frequency of an up move on days that looked like today,
+with the sample size, a 95% interval, and the unconditional rate beside it.
+When the interval overlaps the unconditional rate the report prints "no edge
+measured". No probability is printed without that measurement.
 
 ---
 
@@ -42,6 +62,11 @@ python -m hs screen AAPL MSFT COMI.CA --out reports
 python -m hs trend 2222.SR
 python -m hs startups
 python -m hs backtest AAPL --range 10y --slow 200 --breakout 20
+python -m hs forecast 2222.SR
+python -m hs purify examples/holdings.example.json
+python -m hs zakat examples/holdings.example.json --currency EGP
+python -m hs batch AAPL MSFT 2222.SR --out screening.csv
+python -m hs risk --account 50000 --entry 26.28 --stop 25.20
 python -m hs sources
 python -m hs selftest
 ```
@@ -99,6 +124,61 @@ disagreement.
 
 **Purification.** Interest income as a share of total income, the MSCI
 dividend adjustment factor, and the AAOIFI 3/4/6 per-share amount to give away.
+
+## Purification and zakat
+
+```bat
+python -m hs purify holdings.json
+python -m hs zakat holdings.json --method market --calendar lunar --currency EGP
+```
+
+`holdings.json` is `{"holdings": [{"symbol": "2222.SR", "shares": 1000}, ...]}`.
+See `examples/holdings.example.json`.
+
+**Purification** is the non-permissible share of income multiplied by the
+dividends actually received in the last 12 months. The ratio is interest income
+over total income (MSCI section 2.3); if you know the prohibited-activity
+revenue share from a segment note, add it to the holding and the ratio uses it.
+
+**Zakat** is 2.5% over a lunar year or 2.577% over a solar year (AAOIFI SS 35),
+with nisab taken live from the gold or silver price and the FX rate. Two
+methods, and the choice is yours: market value (shares as trade goods) or
+zakatable assets (cash + receivables + inventory - short-term liabilities).
+Totals stay per currency, because adding riyals to dollars needs an FX rate you
+did not supply.
+
+## Batch screening and CSV
+
+```bat
+python -m hs batch --symbols-file tickers.txt --out screening.csv
+```
+
+One row per symbol, one column per ratio, plus a `notes` column that lists
+every field that could not be computed. A blank cell is never a pass: the notes
+column says why it is blank.
+
+## Capital rules
+
+```bat
+python -m hs risk --account 50000 --entry 26.28 --stop 25.20
+python -m hs screen 2222.SR --account 50000    # adds a capital plan to the report
+```
+
+Position size = risk budget / distance to the stop, then capped by the maximum
+position weight. The module also checks total open risk, the daily loss limit
+and the drawdown limit before it says `ALLOWED`. Every percentage is a project
+default in `config.json` and is printed with the calculation. These are
+formulas, not recommendations, and nothing here places an order.
+
+## News and dated events
+
+Headlines are counted, dated, grouped by outlet and tagged with a transparent
+keyword list; every tag shows the words that triggered it. There is no
+sentiment score, because a keyword-based sentiment number looks like
+understanding and is not. Dated events cover the earnings date and ex-dividend
+date from Yahoo (flagged as an estimate), FRED macro levels, and a CSV of
+events you maintain yourself - a dated economic calendar such as Forex
+Factory has no free API, so the tool does not pretend to have one.
 
 ## Fair value
 
@@ -229,6 +309,13 @@ halal-signals/
 │   ├── sharia.py         AAOIFI + MSCI rules, activity proxy, purification
 │   ├── valuation.py      multiples, DCF, input sources
 │   ├── trend.py          momentum, filings, news, startup radar
+│   ├── news.py           keyword event tagging, no sentiment score
+│   ├── calendar.py       earnings, ex-dividend, FRED macro, manual events
+│   ├── forecast.py       measured base rates with intervals
+│   ├── purification.py   dividends x non-permissible income share
+│   ├── zakat.py          two methods, live nisab, per-currency totals
+│   ├── risk.py           sizing, open risk, daily and drawdown limits
+│   ├── batch.py          many symbols, one CSV row each
 │   ├── backtest.py       one entry/exit rule, next-bar fills
 │   ├── report.py         Markdown assembly
 │   └── cli.py            command line

@@ -17,7 +17,24 @@ import os
 import sys
 from datetime import date
 
-from . import __version__, backtest, fundamentals, prices, report, sharia, tradability, trend, valuation
+from . import (
+    __version__,
+    backtest,
+    batch,
+    fundamentals,
+    prices,
+    calendar as calendar_mod,
+    forecast as forecast_mod,
+    news as news_mod,
+    purification,
+    report,
+    risk,
+    sharia,
+    tradability,
+    trend,
+    valuation,
+    zakat,
+)
 
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config.json")
 
@@ -82,6 +99,15 @@ def screen_one(symbol: str, args, config: dict) -> dict:
             f"{fund.company_name or symbol} stock", offline=args.offline
         ),
         "startups": {"available": False, "reason": "skipped (--no-news)"} if args.no_news else trend.startup_radar(limit=8, offline=args.offline),
+        "news_analysis": {"available": False, "reason": "skipped (--no-news)"}
+        if args.no_news
+        else news_mod.analyse(trend.news(f"{fund.company_name or symbol} stock", offline=args.offline), limit=15),
+        "events": {
+            "company": calendar_mod.company_calendar(symbol, offline=args.offline),
+            "macro": calendar_mod.macro_snapshot(offline=args.offline),
+            "manual": calendar_mod.manual_events(getattr(args, "events", None)),
+        },
+        "forecast": forecast_mod.forecast(series, cost=(load_config().get("forecast") or {}).get("cost", 0.002)),
         "unavailable": [row for row in trend.availability() if row["status"] in ("not available", "partial")],
     }
 
@@ -89,6 +115,44 @@ def screen_one(symbol: str, args, config: dict) -> dict:
     if not args.no_backtest:
         bt = backtest.run(series, config.get("backtest"))
         bt_block = {"metrics": bt.metrics, "params": bt.params, "caveats": bt.caveats, "trades": [t.__dict__ for t in bt.trades]}
+
+    if getattr(args, "account", None):
+        atr_period = (config.get("backtest") or {}).get("atr_period", 14)
+        atr_mult = (config.get("backtest") or {}).get("atr_mult", 3.0)
+        atr = backtest._atr(series.bars, atr_period, len(series.bars) - 1)
+        if atr:
+            entry = series.last.close
+            stop = entry - atr_mult * atr
+            risk_cfg = config.get("risk") or {}
+            sizing = risk.position_size(
+                args.account,
+                entry,
+                stop,
+                risk_per_trade_pct=risk_cfg.get("risk_per_trade_pct"),
+                max_position_pct=risk_cfg.get("max_position_pct"),
+                min_shares=risk_cfg.get("min_shares"),
+            )
+            trend_block["capital_plan"] = {
+                "account": args.account,
+                "entry": entry,
+                "stop": stop,
+                "atr_period": atr_period,
+                "atr_mult": atr_mult,
+                "stop_distance_pct": sizing.stop_distance_pct,
+                "risk_pct": sizing.risk_pct,
+                "risk_amount": sizing.risk_amount,
+                "shares_by_risk": sizing.shares_by_risk,
+                "shares_by_position_cap": sizing.shares_by_position_cap,
+                "shares": sizing.shares,
+                "notional": sizing.notional,
+                "actual_risk": sizing.actual_risk,
+                "actual_risk_pct": sizing.actual_risk_pct,
+                "targets": {
+                    "2R": risk.targets_for_risk(entry, stop, 2)["target"],
+                    "3R": risk.targets_for_risk(entry, stop, 3)["target"],
+                },
+                "notes": sizing.notes,
+            }
 
     markdown = report.build(symbol, trad, screen, mult, trend_block, bt_block)
     return {
@@ -129,6 +193,192 @@ def cmd_screen(args) -> int:
     return 0 if any(not r.get("error") for r in results) else 1
 
 
+def load_holdings(path: str) -> list[dict]:
+    with open(path, "r", encoding="utf-8") as handle:
+        payload = json.load(handle)
+    holdings = payload.get("holdings") if isinstance(payload, dict) else payload
+    if not holdings:
+        raise SystemExit(f"{path} has no holdings")
+    return holdings
+
+
+def _collect(symbols: list[str], args) -> dict:
+    """Fundamentals + prices + screen for a list of symbols, skipping failures."""
+    config = load_config()
+    funds, series_map, screens, failures = {}, {}, {}, {}
+    for symbol in symbols:
+        try:
+            fund = fundamentals.load(symbol, offline=args.offline, prefer=getattr(args, "provider", None))
+            series = prices.fetch(symbol, range_=getattr(args, "range", "2y"), offline=args.offline)
+            if fund.market_cap is None and fund.get("shares_outstanding"):
+                fund.market_cap = fund.get("shares_outstanding") * series.last.close
+                fund.market_cap_source = f"shares x last close {series.last.close} {series.currency}"
+            funds[symbol] = fund
+            series_map[symbol] = series
+            screens[symbol] = sharia.screen(fund)
+        except Exception as exc:  # one bad ticker must not kill the batch
+            failures[symbol] = f"{type(exc).__name__}: {exc}"
+    return {"config": config, "funds": funds, "series": series_map, "screens": screens, "failures": failures}
+
+
+def cmd_purify(args) -> int:
+    holdings = load_holdings(args.holdings_file)
+    symbols = [h["symbol"] for h in holdings]
+    data = _collect(symbols, args)
+    lines = []
+    for holding in holdings:
+        symbol = holding["symbol"]
+        if symbol in data["failures"]:
+            print(f"{symbol}: failed - {data['failures'][symbol]}", file=sys.stderr)
+            continue
+        line = purification.purify_holding(
+            purification.Holding(symbol=symbol, shares=float(holding.get("shares") or 0)),
+            data["funds"][symbol],
+            data["series"][symbol],
+            prohibited_revenue=(holding.get("prohibited_revenue")),
+        )
+        lines.append(line)
+        amount = "n/a" if line.amount_to_purify is None else f"{line.amount_to_purify:,.2f} {line.currency}"
+        print(
+            f"{symbol}: {line.shares:,.0f} shares, dividends {line.dividends_per_share:,.4f}/share "
+            f"({line.dividend_amount:,.2f} {line.currency}), purify {amount}"
+        )
+        if line.status != "known":
+            print(f"   {line.detail}")
+    result = purification.portfolio(lines)
+    if result["totals"]:
+        for currency, total in result["totals"].items():
+            print(f"total to purify: {total:,.2f} {currency}")
+    if result["unknown"]:
+        print("could not compute: " + ", ".join(result["unknown"]))
+    if args.json:
+        print(json.dumps({"lines": [line.__dict__ for line in lines], "totals": result["totals"]}, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
+def cmd_zakat(args) -> int:
+    holdings = load_holdings(args.holdings_file)
+    symbols = [h["symbol"] for h in holdings]
+    data = _collect(symbols, args)
+    prices_map = {s: data["series"][s].last.close for s in data["series"]}
+    currencies = {s: data["series"][s].currency for s in data["series"]}
+    nisab_info = zakat.nisab(args.currency, metal=args.metal, offline=args.offline)
+    result = zakat.portfolio(
+        holdings,
+        data["funds"],
+        prices_map,
+        currencies,
+        method=args.method,
+        calendar=args.calendar,
+        currency=args.currency,
+        nisab_info=nisab_info,
+    )
+    print(f"method: {result['method']} | calendar: {result['calendar']} | rate: {result['rate']:.4%}")
+    for line in result["lines"]:
+        zakat_due = "n/a" if line.zakat_due is None else f"{line.zakat_due:,.2f} {line.currency}"
+        print(f"{line.symbol}: value {line.market_value:,.2f} {line.currency}, base {line.zakatable_base or 0:,.2f}, zakat {zakat_due}")
+        if line.status != "known":
+            print(f"   {line.detail}")
+    print(f"nisab: {nisab_info.get('detail') or nisab_info.get('status')}")
+    for cur, group in result["groups"].items():
+        if group.get("above_nisab") is None:
+            print(f"{cur}: zakatable {group['base']:,.2f}, zakat {group['zakat']:,.2f} (nisab unknown)")
+        else:
+            state = "above" if group["above_nisab"] else "below"
+            print(
+                f"{cur}: zakatable {group['base']:,.2f} is {state} the nisab of "
+                f"{group['nisab']:,.2f}; zakat due {group['zakat_due']:,.2f}"
+            )
+    if len(result["groups"]) > 1:
+        print("note: several currencies, each tested against its own nisab; no cross-currency total is printed.")
+    if result["unknown"]:
+        print("could not compute: " + ", ".join(result["unknown"]))
+    if args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
+def cmd_batch(args) -> int:
+    symbols = list(args.symbols or [])
+    if args.symbols_file:
+        with open(args.symbols_file, "r", encoding="utf-8") as handle:
+            symbols += [line.strip().upper() for line in handle if line.strip() and not line.startswith("#")]
+    symbols = list(dict.fromkeys(symbols))
+    if not symbols:
+        raise SystemExit("no symbols given")
+
+    rows = []
+    for symbol in symbols:
+        try:
+            fund = fundamentals.load(symbol, offline=args.offline, prefer=args.provider)
+            series = prices.fetch(symbol, range_=args.range, offline=args.offline)
+            if fund.market_cap is None and fund.get("shares_outstanding"):
+                fund.market_cap = fund.get("shares_outstanding") * series.last.close
+                fund.market_cap_source = f"shares x last close {series.last.close} {series.currency}"
+            screen = sharia.screen(fund)
+            trad = tradability.evaluate(series, load_config().get("tradability"), today=date.today().isoformat())
+            ratios = {r.rule.id: r for r in screen.ratios}
+            row = batch.row_from(
+                symbol,
+                {
+                    "fund": fund,
+                    "screen": screen,
+                    "tradability": trad,
+                    "purification": purification.non_permissible_ratio(fund).ratio,
+                    "zakatable": zakat.zakatable_assets(fund),
+                },
+            )
+            rows.append(row)
+            print(f"{symbol}: {trad.verdict} | {screen.verdict}")
+        except Exception as exc:
+            rows.append(batch.error_row(symbol, f"{type(exc).__name__}: {exc}"))
+            print(f"{symbol}: failed - {type(exc).__name__}: {exc}", file=sys.stderr)
+
+    path = batch.write_csv(args.out, rows)
+    stats = batch.summary(rows)
+    print(f"wrote {path}: {stats['screened']} screened, {stats['failed']} failed")
+    for verdict, count in sorted(stats["verdicts"].items()):
+        print(f"  {verdict}: {count}")
+    return 0
+
+
+def cmd_risk(args) -> int:
+    config = load_config().get("risk")
+    positions = []
+    if args.positions_file:
+        positions = load_holdings(args.positions_file)
+    equity_curve = None
+    if args.equity_file:
+        with open(args.equity_file, "r", encoding="utf-8") as handle:
+            equity_curve = [float(line.strip()) for line in handle if line.strip()]
+    result = risk.pre_trade_check(
+        account_value=args.account,
+        entry=args.entry,
+        stop=args.stop,
+        positions=positions,
+        realised_pnl=args.realised or 0.0,
+        open_pnl=args.open or 0.0,
+        equity_curve=equity_curve,
+        config=config,
+    )
+    sizing = result["sizing"]
+    print(f"verdict: {result['verdict']} - {', '.join(result['reasons'])}")
+    print(
+        f"size: {sizing.shares} shares at {sizing.entry:g} = {sizing.notional:,.2f} "
+        f"(risk {sizing.actual_risk:,.2f} = {sizing.actual_risk_pct:.2%} of the account; "
+        f"stop distance {sizing.stop_distance_pct:.2%})"
+    )
+    print(f"open risk: {result['open_risk']['open_risk']:,.2f} of a {result['open_risk']['cap']:,.2f} cap")
+    print(f"daily limit: used {result['daily']['used']:,.2f} of {result['daily']['limit']:,.2f}")
+    if result["drawdown"]:
+        print(f"drawdown: {result['drawdown']['current_drawdown']:.2%} against {-abs(result['drawdown']['limit']):.2%}")
+    for note in sizing.notes:
+        print(f"note: {note}")
+    if args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_trend(args) -> int:
     series = prices.fetch(args.symbol, range_=args.range, offline=args.offline)
     block = {
@@ -137,6 +387,27 @@ def cmd_trend(args) -> int:
         "news": trend.news(args.symbol, offline=args.offline),
     }
     print(json.dumps(block, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
+def cmd_forecast(args) -> int:
+    series = prices.fetch(args.symbol, range_=args.range, offline=args.offline)
+    result = forecast_mod.forecast(series, cost=args.cost)
+    print(result["headline"])
+    print(f"condition: {result['condition']} - {result['condition_text']}")
+    for row in result["horizons"]:
+        if row.get("status") != "measured":
+            print(f"  {row['horizon']} sessions: {row.get('detail') or row['status']}")
+            continue
+        low, high = row["interval_95"]
+        print(
+            f"  {row['horizon']} sessions: {row['probability']:.1%} up "
+            f"(n={row['cases']}, 95% CI {low:.1%}-{high:.1%}), "
+            f"unconditional {row['unconditional_probability']:.1%} -> {row['verdict']}"
+        )
+    print(result["disclaimer"])
+    if args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
     return 0
 
 
@@ -218,6 +489,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--override", default=None, help="JSON file with hand-checked fields and their source")
     p.add_argument("--no-backtest", action="store_true")
     p.add_argument("--no-news", action="store_true")
+    p.add_argument("--events", default=None, help="CSV of dated events: date,event,importance")
+    p.add_argument("--account", type=float, default=None, help="account size, to add a capital plan section")
     p.add_argument("--offline", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_screen)
@@ -254,6 +527,54 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--debt", type=float, default=None)
     p.add_argument("--cash", type=float, default=None)
     p.set_defaults(func=cmd_dcf)
+
+    p = sub.add_parser("purify", help="dividend purification for a holdings file")
+    p.add_argument("holdings_file")
+    p.add_argument("--range", default="2y")
+    p.add_argument("--provider", choices=["edgar", "yahoo"], default=None)
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_purify)
+
+    p = sub.add_parser("zakat", help="zakat on a holdings file")
+    p.add_argument("holdings_file")
+    p.add_argument("--method", choices=["market", "assets"], default="market")
+    p.add_argument("--calendar", choices=["lunar", "solar"], default="lunar")
+    p.add_argument("--currency", default="USD")
+    p.add_argument("--metal", choices=["gold", "silver"], default="gold")
+    p.add_argument("--range", default="1y")
+    p.add_argument("--provider", choices=["edgar", "yahoo"], default=None)
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_zakat)
+
+    p = sub.add_parser("batch", help="screen many symbols and write a CSV")
+    p.add_argument("symbols", nargs="*")
+    p.add_argument("--symbols-file", dest="symbols_file", default=None)
+    p.add_argument("--out", default="screening.csv")
+    p.add_argument("--range", default="2y")
+    p.add_argument("--provider", choices=["edgar", "yahoo"], default=None)
+    p.add_argument("--offline", action="store_true")
+    p.set_defaults(func=cmd_batch)
+
+    p = sub.add_parser("risk", help="position size and capital rules for one trade")
+    p.add_argument("--account", type=float, required=True)
+    p.add_argument("--entry", type=float, required=True)
+    p.add_argument("--stop", type=float, required=True)
+    p.add_argument("--positions-file", dest="positions_file", default=None)
+    p.add_argument("--equity-file", dest="equity_file", default=None)
+    p.add_argument("--realised", type=float, default=0.0)
+    p.add_argument("--open", type=float, default=0.0)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_risk)
+
+    p = sub.add_parser("forecast", help="measured base-rate probability for a symbol")
+    p.add_argument("symbol")
+    p.add_argument("--range", default="5y")
+    p.add_argument("--cost", type=float, default=0.002)
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_forecast)
 
     p = sub.add_parser("sources", help="list every source, rule and known gap")
     p.set_defaults(func=cmd_sources)

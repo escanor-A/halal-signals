@@ -13,5 +13,21 @@
     "atr_period": 14,
     "atr_mult": 3.0,
     "commission_bps": 10.0
+  },
+  "risk": {
+    "risk_per_trade_pct": 0.01,
+    "max_position_pct": 0.2,
+    "max_open_risk_pct": 0.06,
+    "daily_loss_limit_pct": 0.03,
+    "max_drawdown_pct": 0.15,
+    "min_shares": 1
+  },
+  "forecast": {
+    "cost": 0.002,
+    "horizons": [
+      5,
+      20,
+      60
+    ]
   }
 }

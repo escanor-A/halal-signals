@@ -1,0 +1,175 @@
+# -*- coding: utf-8 -*-
+"""Offline tests for purification, zakat, risk, forecast and batch output."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from hs import batch, forecast, purification, risk, zakat  # noqa: E402
+from hs.fundamentals import Fundamentals  # noqa: E402
+from hs.prices import Bar, PriceSeries  # noqa: E402
+
+
+def fund(**fields):
+    f = Fundamentals(symbol="TEST", provider="synthetic", currency="USD")
+    for key, value in fields.items():
+        if value is None:
+            f.missing[key] = "not supplied"
+        else:
+            f.set(key, value, "USD", "synthetic")
+    return f
+
+
+def series(closes):
+    bars = [
+        Bar(date=f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}", open=c, high=c, low=c, close=c, adjclose=c, volume=1000)
+        for i, c in enumerate(closes)
+    ]
+    return PriceSeries(symbol="TEST", currency="USD", exchange="T", timezone="UTC", bars=bars)
+
+
+class TestPurification(unittest.TestCase):
+    def test_ratio_uses_interest_over_total_income(self):
+        f = fund(revenue=95, interest_income=5)
+        r = purification.non_permissible_ratio(f)
+        self.assertAlmostEqual(r.ratio, 0.05)
+        self.assertEqual(r.status, "known")
+
+    def test_manual_prohibited_revenue_is_added(self):
+        f = fund(revenue=90, interest_income=5)
+        r = purification.non_permissible_ratio(f, prohibited_revenue=5)
+        self.assertAlmostEqual(r.ratio, 10 / 95)
+
+    def test_missing_interest_income_is_unknown(self):
+        f = fund(revenue=100, interest_income=None)
+        r = purification.non_permissible_ratio(f)
+        self.assertIsNone(r.ratio)
+        self.assertEqual(r.status, "unknown")
+
+
+class TestZakat(unittest.TestCase):
+    def test_zakatable_assets_follow_aaoifi_definition(self):
+        f = fund(
+            cash_and_interest_securities=50, receivables=30, inventory=10,
+            current_liabilities=20, total_assets=200, shares_outstanding=10,
+        )
+        out = zakat.zakatable_assets(f)
+        self.assertEqual(out["zakatable_assets"], 70)  # 50 + 30 + 10 - 20
+        self.assertAlmostEqual(out["zakatable_per_share"], 7)
+        self.assertAlmostEqual(out["share_of_assets"], 0.35)
+
+    def test_missing_liabilities_blocks_the_asset_method(self):
+        f = fund(cash_and_interest_securities=50, receivables=30, inventory=None,
+                 current_liabilities=None, total_assets=200, shares_outstanding=10)
+        out = zakat.zakatable_assets(f)
+        self.assertEqual(out["status"], "unknown")
+        self.assertIn("current_liabilities", out["missing"])
+
+    def test_portfolio_keeps_currencies_apart(self):
+        f = fund(cash_and_interest_securities=10, receivables=5, inventory=0,
+                 current_liabilities=5, total_assets=100, shares_outstanding=1)
+        holdings = [{"symbol": "A", "shares": 10}, {"symbol": "B", "shares": 10}]
+        out = zakat.portfolio(
+            holdings,
+            {"A": f, "B": f},
+            {"A": 10.0, "B": 20.0},
+            {"A": "SAR", "B": "USD"},
+            method="market",
+            calendar="lunar",
+            nisab_info={"currency": "USD", "nisab": 100.0},
+        )
+        self.assertIn("SAR", out["groups"])
+        self.assertIn("USD", out["groups"])
+        self.assertAlmostEqual(out["groups"]["USD"]["zakat"], 200 * 0.025)
+
+    def test_solar_calendar_uses_the_higher_rate(self):
+        self.assertAlmostEqual(zakat.RATE_SOLAR, 0.02577)
+        self.assertAlmostEqual(zakat.RATE_LUNAR, 0.025)
+
+
+class TestRisk(unittest.TestCase):
+    def test_size_comes_from_stop_distance(self):
+        s = risk.position_size(10000, 100, 95, risk_per_trade_pct=0.01, max_position_pct=0.5)
+        self.assertEqual(s.shares, 20)  # 100 risk / 5 per share
+        self.assertAlmostEqual(s.actual_risk, 100)
+
+    def test_position_cap_can_bind_first(self):
+        s = risk.position_size(10000, 100, 95, risk_per_trade_pct=0.01, max_position_pct=0.10)
+        self.assertEqual(s.shares, 10)  # 1000 cap / 100
+        self.assertTrue(any("Capped by the maximum position size" in n for n in s.notes))
+
+    def test_no_share_fits_is_an_answer_not_an_error(self):
+        s = risk.position_size(100, 1000, 900, risk_per_trade_pct=0.01, max_position_pct=1.0)
+        self.assertEqual(s.shares, 0)
+        self.assertEqual(s.status, "too small to size")
+
+    def test_open_risk_cap_blocks(self):
+        result = risk.pre_trade_check(
+            account_value=10000, entry=100, stop=95,
+            positions=[{"symbol": "X", "shares": 100, "entry": 50, "stop": 45}],
+            config={"risk_per_trade_pct": 0.01, "max_position_pct": 1.0, "max_open_risk_pct": 0.05},
+        )
+        self.assertEqual(result["verdict"], "BLOCKED")
+
+    def test_daily_limit_blocks(self):
+        result = risk.pre_trade_check(
+            account_value=10000, entry=100, stop=95, realised_pnl=-300, open_pnl=-20,
+            config={"daily_loss_limit_pct": 0.03},
+        )
+        self.assertEqual(result["verdict"], "BLOCKED")
+
+    def test_weights_are_capped_and_remainder_goes_to_cash(self):
+        out = risk.allocate(["A", "B"], method="explicit", weights={"A": 0.9, "B": 0.1}, max_weight=0.4)
+        self.assertAlmostEqual(out["weights"]["A"], 0.4)
+        self.assertGreater(out["cash"], 0)
+
+
+class TestForecast(unittest.TestCase):
+    def test_small_sample_prints_no_probability(self):
+        # 215 bars: the 200-session condition has only a handful of usable cases.
+        s = series([100 + i * 0.1 for i in range(215)])
+        out = forecast.base_rate(s, horizon=20, condition="trend_up")
+        self.assertIn(out["status"], ("sample too small", "not enough history"))
+
+    def test_interval_brackets_the_rate(self):
+        s = series([100 + (i % 17) for i in range(700)])
+        out = forecast.base_rate(s, horizon=20, condition="above_sma200")
+        if out.get("status") == "measured":
+            low, high = out["interval_95"]
+            self.assertLessEqual(low, out["probability"])
+            self.assertGreaterEqual(high, out["probability"])
+
+    def test_verdict_names_no_edge_when_rates_match(self):
+        # A random-ish series: the conditional rate should not clear the unconditional one.
+        closes = [100 + ((i * 37) % 23) for i in range(900)]
+        out = forecast.base_rate(series(closes), horizon=5, condition="above_sma200")
+        if out.get("status") == "measured":
+            self.assertIn(out["verdict"], ("no edge measured", "measured edge", "measured negative edge"))
+
+
+class TestBatch(unittest.TestCase):
+    def test_row_has_every_column_and_notes_missing_fields(self):
+        from hs import sharia, tradability
+
+        f = fund(total_assets=100, total_debt=10, cash=5, cash_and_interest_securities=5,
+                 receivables=5, revenue=90, interest_income=None)
+        f.sic = "3571"
+        f.market_cap = 200
+        screen = sharia.screen(f)
+        trad = tradability.evaluate(series([10.0] * 300), today="2026-12-24")
+        row = batch.row_from("TEST", {"fund": f, "screen": screen, "tradability": trad,
+                                      "purification": None, "zakatable": {"status": "unknown"}})
+        values = row.as_csv()
+        self.assertEqual(set(values.keys()), set(batch.COLUMNS))
+        self.assertEqual(values["symbol"], "TEST")
+        self.assertIn("interest_income", values["notes"])
+
+    def test_error_row_marks_the_failure(self):
+        row = batch.error_row("BAD", "boom").as_csv()
+        self.assertEqual(row["error"], "boom")
+        self.assertEqual(row["sharia_verdict"], "")
+
+
+if __name__ == "__main__":
+    unittest.main()

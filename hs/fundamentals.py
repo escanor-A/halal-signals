@@ -117,6 +117,8 @@ TAG_CHAINS = {
     "operating_cash_flow": (["NetCashProvidedByUsedInOperatingActivities"], "USD"),
     "capex": (["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"], "USD"),
     "shares_outstanding": (["EntityCommonStockSharesOutstanding"], "shares"),
+    "current_liabilities": (["LiabilitiesCurrent"], "USD"),
+    "inventory": (["InventoryNet", "InventoryGross"], "USD"),
 }
 
 DEBT_COMBINED = ["DebtLongtermAndShorttermCombinedAmount", "LongTermDebtAndCapitalLeaseObligations", "LongTermDebt"]
@@ -215,6 +217,7 @@ YAHOO_BALANCE_ROWS = {
     "receivables": ["Accounts Receivable", "Gross Accounts Receivable"],
     "shares_outstanding": ["Ordinary Shares Number", "Share Issued"],
     "inventory": ["Inventory"],
+    "current_liabilities": ["Current Liabilities"],
 }
 YAHOO_INCOME_ROWS = {
     "revenue": ["Total Revenue", "Operating Revenue"],

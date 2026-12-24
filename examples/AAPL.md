@@ -1,6 +1,6 @@
 # AAPL - Apple Inc.
 
-Generated 2026-12-24T20:51:45 by halal-signals 0.2.0
+Generated 2026-12-24T21:09:30 by halal-signals 0.2.0
 
 Educational tool. It is not a recommendation, not a fatwa, and it does not place orders.
 
@@ -130,6 +130,34 @@ Insider Form 4 filings in the same window: 12.
 
 _Headlines and dates only. No sentiment score is invented here._
 
+### What the headlines are about
+
+| Event type | Headlines | Words that triggered it |
+| --- | --- | --- |
+| guidance | 1 | forecast |
+
+Outlets: Yahoo Finance, Benzinga, TradingView, Stocktwits, The Globe and Mail, 24/7 Wall St., Nasdaq, TipRanks.
+
+_Tags come from a keyword list and show the words that triggered them. There is no sentiment score here: a number like that would look like understanding and would not be one. Headlines are also not causes - the older report in this repo makes the same point._
+
+### Dated events
+
+- Earnings date: 2027-01-28 (estimate)
+- Ex-dividend date: 2026-11-12
+- EPS estimate range: 2.84 - 3.18 (average 2.91638)
+
+_Yahoo's earnings date is flagged as an estimate. The estimate ranges are Yahoo's numbers, not a licensed consensus feed; treat them as a hint and check the company's own investor page._
+
+| Macro series | Date | Level |
+| --- | --- | --- |
+| 10-year US Treasury yield (%) | 2026-12-22 | 5.02 |
+| CBOE volatility index | 2026-12-23 | 15.68 |
+| Brent crude, USD per barrel | 2026-12-22 | 93.05 |
+
+_Levels today, not a release schedule._
+
+no events file supplied. A dated economic calendar (Forex Factory and similar) has no free API, so the tool does not invent one: keep a small CSV and pass it with --events.
+
 ### Startups and new listings
 
 Private fundraising rounds (SEC Form D) and IPO registrations (S-1) filed recently:
@@ -156,7 +184,23 @@ _US filings only. Form D covers private placements by US issuers; it does not co
 - Real-time quotes / order book: broker feed; this tool is end-of-day only
 - Economic calendar / rates decisions: Forex Factory calendar (scrape or paid API)
 
-## 5. Entry and exit
+## 5. Prediction, measured
+
+**No edge measured: the conditional rate is not better than the unconditional one.**
+
+Condition today: close above the 200-session average.
+
+| Horizon | Up-move probability | Cases | 95% interval | Unconditional | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| 5 sessions | 54.7% | 296 | 49.0% - 60.3% | 54.9% | no edge measured |
+| 20 sessions | 62.3% | 281 | 56.5% - 67.7% | 62.4% | no edge measured |
+| 60 sessions | 73.0% | 241 | 67.1% - 78.2% | 73.1% | no edge measured |
+
+A base rate is not a model: it is the frequency of an up move on past days that looked like today. The interval is the honest part - when it overlaps the unconditional rate, there is no edge to trade.
+
+_This is a probability from historical frequencies, not a recommendation and not a price target. Execution is manual, on a demo account._
+
+## 6. Entry and exit
 
 Rule: buy when the close is above the 200-day average and above the 20-session high, stop 3.0x ATR(14), exit on a close below the average. Filled at the next session's open.
 
@@ -177,7 +221,24 @@ Rule: buy when the close is above the 200-day average and above the 20-session h
 - Survivorship: the symbol exists today, so delisted failures of the same rule are not in the sample.
 - No execution: this module never talks to a broker and never places an order.
 
-## 6. Where every number came from
+## 6b. Capital plan for this setup (arithmetic, not advice)
+
+Assumed account: 50,000. Entry 345.6700, stop 326.3543 (5.59% away), from a 3.0x ATR(14) stop.
+
+| Item | Value |
+| --- | --- |
+| Risk per trade | 1.00% = 500.00 |
+| Shares by risk budget | 25 |
+| Shares by position cap | 28 |
+| **Position** | **25 shares = 8,641.75** |
+| Actual risk if the stop is hit | 482.89 (0.97%) |
+| Target at 2R | 384.3014 |
+| Target at 3R | 403.6171 |
+
+
+Sizing comes from the stop distance, never from conviction. The percentages are project defaults in `config.json`; change them to your own and the numbers follow.
+
+## 7. Where every number came from
 
 - Provider: **edgar**, company Apple Inc., fiscal period 2026-09-26
 - Currency: USD
@@ -196,6 +257,8 @@ Rule: buy when the close is above the 200-day average and above the 20-session h
 | operating_cash_flow | 145,097,000,000 | SEC XBRL us-gaap:NetCashProvidedByUsedInOperatingActivities = 145,097,000,000 USD, 10-K period ending 2026-09-26, filed 2026-11-03 |
 | capex | 9,041,000,000 | SEC XBRL us-gaap:PaymentsToAcquirePropertyPlantAndEquipment = 9,041,000,000 USD, 10-K period ending 2026-09-26, filed 2026-11-03 |
 | shares_outstanding | 14,532,182,000 | SEC XBRL dei:EntityCommonStockSharesOutstanding = 14,532,182,000 shares, 10-K period ending 2026-10-23, filed 2026-11-03 |
+| current_liabilities | 169,915,000,000 | SEC XBRL us-gaap:LiabilitiesCurrent = 169,915,000,000 USD, 10-K period ending 2026-09-26, filed 2026-11-03 |
+| inventory | 14,541,000,000 | SEC XBRL us-gaap:InventoryNet = 14,541,000,000 USD, 10-K period ending 2026-09-26, filed 2026-11-03 |
 | total_debt | 78,114,000,000 | SEC XBRL us-gaap:LongTermDebt = 78,114,000,000 USD, 10-K period ending 2026-09-26, filed 2026-11-03 |
 | cash_and_interest_securities | 56,722,000,000 | SEC XBRL us-gaap:CashAndCashEquivalentsAtCarryingValue = 36,305,000,000 USD, 10-K period ending 2026-09-26, filed 2026-11-03 + SEC XBRL us-gaap:MarketableSecuritiesCurrent = 20,417,000,000 USD, 10-K period ending 2026-09-26, filed 2026-11-03 - cash + short-term investments |
 | interest_income | unknown | no XBRL tag found among InvestmentIncomeInterest, InterestIncomeOperating, InterestIncomeExpenseNonoperating |

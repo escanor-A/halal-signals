@@ -1,6 +1,6 @@
 # COMI.CA - Commercial International Bank Egypt (CIB) S.A.E.
 
-Generated 2026-12-24T20:51:47 by halal-signals 0.2.0
+Generated 2026-12-24T21:09:32 by halal-signals 0.2.0
 
 Educational tool. It is not a recommendation, not a fatwa, and it does not place orders.
 
@@ -32,7 +32,7 @@ Thresholds are project defaults, not a published standard. They live in `config.
 
 Status: **unknown** - no industry label
 
-_No industry classification from this provider. Business activity cannot be screened from nothing; supply the revenue split manually (--business-file)._
+_No industry classification from this provider. Business activity cannot be screened from nothing; supply the revenue split manually with a JSON override file passed to --override (see README, section 'When a field is missing')._
 
 ### Financial ratios
 
@@ -120,6 +120,33 @@ No SEC CIK: this listing does not file with the SEC, so there is no filing feed 
 
 _Headlines and dates only. No sentiment score is invented here._
 
+### What the headlines are about
+
+| Event type | Headlines | Words that triggered it |
+| --- | --- | --- |
+| deal / contract | 1 | agreement, signs |
+| earnings | 1 | earnings, q2 |
+| guidance | 1 | forecast |
+| analyst action | 1 | price target |
+
+Outlets: TradingView, London Stock Exchange, Zawya, Yahoo! Finance Canada, Daily News Egypt, Financial Times, Barron's, Simply Wall St.
+
+_Tags come from a keyword list and show the words that triggered them. There is no sentiment score here: a number like that would look like understanding and would not be one. Headlines are also not causes - the older report in this repo makes the same point._
+
+### Dated events
+
+- Company calendar: Yahoo returned no calendar for this symbol
+
+| Macro series | Date | Level |
+| --- | --- | --- |
+| 10-year US Treasury yield (%) | 2026-12-22 | 5.02 |
+| CBOE volatility index | 2026-12-23 | 15.68 |
+| Brent crude, USD per barrel | 2026-12-22 | 93.05 |
+
+_Levels today, not a release schedule._
+
+no events file supplied. A dated economic calendar (Forex Factory and similar) has no free API, so the tool does not invent one: keep a small CSV and pass it with --events.
+
 ### Startups and new listings
 
 Private fundraising rounds (SEC Form D) and IPO registrations (S-1) filed recently:
@@ -146,7 +173,23 @@ _US filings only. Form D covers private placements by US issuers; it does not co
 - Real-time quotes / order book: broker feed; this tool is end-of-day only
 - Economic calendar / rates decisions: Forex Factory calendar (scrape or paid API)
 
-## 5. Entry and exit
+## 5. Prediction, measured
+
+**No edge measured: the conditional rate is not better than the unconditional one.**
+
+Condition today: close below the 200-session average.
+
+| Horizon | Up-move probability | Cases | 95% interval | Unconditional | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| 5 sessions | 39.0% | 59 | 27.6% - 51.7% | 46.8% | no edge measured |
+| 20 sessions | 47.7% | 44 | 33.8% - 62.1% | 46.0% | no edge measured |
+| 60 sessions | n/a | 4 | - | - | only 4 historical days matched this condition; a rate from that is noise |
+
+A base rate is not a model: it is the frequency of an up move on past days that looked like today. The interval is the honest part - when it overlaps the unconditional rate, there is no edge to trade.
+
+_This is a probability from historical frequencies, not a recommendation and not a price target. Execution is manual, on a demo account._
+
+## 6. Entry and exit
 
 Rule: buy when the close is above the 200-day average and above the 20-session high, stop 3.0x ATR(14), exit on a close below the average. Filled at the next session's open.
 
@@ -167,7 +210,25 @@ Rule: buy when the close is above the 200-day average and above the 20-session h
 - Survivorship: the symbol exists today, so delisted failures of the same rule are not in the sample.
 - No execution: this module never talks to a broker and never places an order.
 
-## 6. Where every number came from
+## 6b. Capital plan for this setup (arithmetic, not advice)
+
+Assumed account: 50,000. Entry 129.9700, stop 123.5457 (4.94% away), from a 3.0x ATR(14) stop.
+
+| Item | Value |
+| --- | --- |
+| Risk per trade | 1.00% = 500.00 |
+| Shares by risk budget | 77 |
+| Shares by position cap | 76 |
+| **Position** | **76 shares = 9,877.72** |
+| Actual risk if the stop is hit | 488.25 (0.98%) |
+| Target at 2R | 142.8186 |
+| Target at 3R | 149.2429 |
+
+- Capped by the maximum position size, not by the risk budget.
+
+Sizing comes from the stop distance, never from conviction. The percentages are project defaults in `config.json`; change them to your own and the numbers follow.
+
+## 7. Where every number came from
 
 - Provider: **yahoo**, company Commercial International Bank Egypt (CIB) S.A.E., fiscal period 2025-12-31
 - Currency: EGP
@@ -186,6 +247,7 @@ Rule: buy when the close is above the 200-day average and above the 20-session h
 | cash_and_interest_securities | 224,113,001,000 | Yahoo Finance cash row + short-term investments row - no short-term investment row; cash only |
 | receivables | unknown | Yahoo/yfinance has no 'Accounts Receivable' for period 2025-12-31 |
 | inventory | unknown | Yahoo/yfinance has no 'Inventory' for period 2025-12-31 |
+| current_liabilities | unknown | Yahoo/yfinance has no 'Current Liabilities' for period 2025-12-31 |
 | operating_income | unknown | Yahoo/yfinance has no 'Operating Income' for period 2025-12-31 |
 | ebitda | unknown | Yahoo/yfinance has no 'Normalized EBITDA' for period 2025-12-31 |
 

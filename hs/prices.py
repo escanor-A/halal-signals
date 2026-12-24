@@ -33,12 +33,19 @@ class Bar:
 
 
 @dataclass
+class Dividend:
+    date: str
+    amount: float
+
+
+@dataclass
 class PriceSeries:
     symbol: str
     currency: str
     exchange: str
     timezone: str
     bars: list[Bar] = field(default_factory=list)
+    dividends: list["Dividend"] = field(default_factory=list)
     source: str = "Yahoo Finance chart API"
     source_url: str = ""
     fetched_at: str = ""
@@ -69,8 +76,8 @@ def fetch(symbol: str, range_: str = "2y", interval: str = "1d", offline: bool =
     ts = result.get("timestamp") or []
     quote = (result.get("indicators", {}).get("quote") or [{}])[0]
     adj = (result.get("indicators", {}).get("adjclose") or [{}])[0].get("adjclose") or []
-
     offset = int(meta.get("gmtoffset") or 0)
+    dividends = _dividends(result.get("events") or {}, offset)
     bars: list[Bar] = []
     for i, stamp in enumerate(ts):
         close = _at(quote.get("close"), i)
@@ -96,9 +103,24 @@ def fetch(symbol: str, range_: str = "2y", interval: str = "1d", offline: bool =
         exchange=meta.get("fullExchangeName") or meta.get("exchangeName") or "",
         timezone=meta.get("exchangeTimezoneName") or "",
         bars=bars,
+        dividends=dividends,
         source_url=url,
         fetched_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
     )
+
+
+def _dividends(events: dict, offset: int) -> list["Dividend"]:
+    """Cash dividends from the chart events block (amount per share)."""
+    out = []
+    for node in (events.get("dividends") or {}).values():
+        stamp = node.get("date")
+        amount = node.get("amount")
+        if stamp is None or amount is None:
+            continue
+        day = datetime.fromtimestamp(int(stamp) + offset, tz=timezone.utc).date().isoformat()
+        out.append(Dividend(date=day, amount=float(amount)))
+    out.sort(key=lambda d: d.date)
+    return out
 
 
 def _at(seq, i):

@@ -13,6 +13,26 @@
 - [x] A long-only trend rule with next-bar fills, costs and honest caveats
 - [x] Markdown report per symbol, offline test suite, Egyptian Arabic walkthrough
 
+## The four layers
+
+| Layer | Status | Notes |
+| --- | --- | --- |
+| 1. Sharia screening | **working** | business activity proxy, seven ratios from AAOIFI + MSCI, purification |
+| 2. ML trend score | planned | [ML-PLAN.md](ML-PLAN.md) |
+| 3. Analysis (technical, factors, news, events, prediction) | **working** | momentum, filings, news tagging, earnings and macro dates, measured base rates |
+| 4. Capital management | **working** | sizing from the stop, open-risk cap, daily loss limit, drawdown limit, capped allocation |
+
+## Done in v0.3
+
+- [x] Purification on real dividends, per holding, with the ratio's source
+- [x] Zakat with two methods, live nisab, per-currency totals, AAOIFI SS 35 citations
+- [x] Batch screening with CSV export and a notes column for missing fields
+- [x] Capital rules: position sizing, open risk, daily limit, drawdown, allocation
+- [x] Measured prediction: base rates with sample size, 95% interval, "no edge measured"
+- [x] News event tagging without an invented sentiment score
+- [x] Dated events: earnings, ex-dividend, FRED macro levels, manual events CSV
+- [x] Competitor survey: [COMPETITORS.md](COMPETITORS.md)
+
 ## Phase 2 - machine learning (planned, not built)
 
 Full plan: [ML-PLAN.md](ML-PLAN.md).

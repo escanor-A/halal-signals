@@ -1,0 +1,7 @@
+{
+  "_comment": "Example holdings file for: python -m hs purify examples/holdings.example.json  |  python -m hs zakat examples/holdings.example.json --currency EGP",
+  "holdings": [
+    { "symbol": "2222.SR", "shares": 1000 },
+    { "symbol": "AAPL", "shares": 20 }
+  ]
+}

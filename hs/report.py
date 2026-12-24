@@ -187,6 +187,55 @@ def build(symbol, tradability, screen, multiples, trend_block, backtest_block, g
     add("")
     add(f"_{news.get('note','')}_")
     add("")
+    analysis = trend_block.get("news_analysis") or {}
+    if analysis.get("available"):
+        add("### What the headlines are about")
+        add("")
+        add("| Event type | Headlines | Words that triggered it |")
+        add("| --- | --- | --- |")
+        for tag, count in analysis.get("tag_counts", {}).items():
+            words = sorted({word for item in analysis["items"] for word in item.matched.get(tag, [])})
+            add(f"| {tag} | {count} | {', '.join(words[:6])} |")
+        add("")
+        add(f"Outlets: {', '.join(list(analysis.get('outlets', {}).keys())[:8])}.")
+        add("")
+        add(f"_{analysis.get('note','')}_")
+        add("")
+    events = trend_block.get("events") or {}
+    add("### Dated events")
+    add("")
+    company_cal = events.get("company") or {}
+    if company_cal.get("available"):
+        add(f"- Earnings date: {', '.join(company_cal.get('earnings_dates') or ['n/a'])}"
+            f"{' (estimate)' if company_cal.get('earnings_is_estimate') else ''}")
+        add(f"- Ex-dividend date: {company_cal.get('ex_dividend_date') or 'n/a'}")
+        eps = company_cal.get("eps_estimate_range") or [None, None, None]
+        if eps[1] is not None:
+            add(f"- EPS estimate range: {eps[0]} - {eps[2]} (average {eps[1]})")
+        add("")
+        add(f"_{company_cal.get('note','')}_")
+    else:
+        add(f"- Company calendar: {company_cal.get('reason','not available')}")
+    macro = events.get("macro") or {}
+    if macro.get("available"):
+        add("")
+        add("| Macro series | Date | Level |")
+        add("| --- | --- | --- |")
+        for series_id, row in macro["series"].items():
+            add(f"| {row['label']} | {row['date']} | {row['value']} |")
+        add("")
+        add(f"_{macro.get('note','')}_")
+    manual = events.get("manual") or {}
+    add("")
+    if manual.get("available"):
+        nxt = manual.get("next")
+        if nxt:
+            add(f"Next event from your own list: **{nxt['date']} - {nxt['event']}** in {nxt['days_away']} day(s).")
+        else:
+            add("Your events file has no upcoming dates.")
+    else:
+        add(manual.get("reason", "no events file"))
+    add("")
     startups = trend_block.get("startups") or {}
     if startups.get("available"):
         add("### Startups and new listings")
@@ -206,8 +255,37 @@ def build(symbol, tradability, screen, multiples, trend_block, backtest_block, g
         add(f"- {row['factor']}: {row['source']}")
     add("")
 
-    # ---- 5. entry/exit
-    add("## 5. Entry and exit")
+    # ---- 5. prediction
+    add("## 5. Prediction, measured")
+    add("")
+    fc = trend_block.get("forecast") or {}
+    if fc.get("horizons"):
+        add(f"**{fc.get('headline','')}**")
+        add("")
+        add(f"Condition today: {fc.get('condition_text')}.")
+        add("")
+        add("| Horizon | Up-move probability | Cases | 95% interval | Unconditional | Verdict |")
+        add("| --- | --- | --- | --- | --- | --- |")
+        for row in fc["horizons"]:
+            if row.get("status") != "measured":
+                add(f"| {row['horizon']} sessions | n/a | {row.get('cases', 0)} | - | - | {row.get('detail', row.get('status'))} |")
+                continue
+            low, high = row["interval_95"]
+            add(
+                f"| {row['horizon']} sessions | {_pct(row['probability'], 1)} | {row['cases']} | "
+                f"{_pct(low, 1)} - {_pct(high, 1)} | {_pct(row['unconditional_probability'], 1)} | {row['verdict']} |"
+            )
+        add("")
+        add("A base rate is not a model: it is the frequency of an up move on past days that looked like today. "
+            "The interval is the honest part - when it overlaps the unconditional rate, there is no edge to trade.")
+        add("")
+        add(f"_{fc.get('disclaimer','')}_")
+    else:
+        add("No measured probability for this symbol: not enough history.")
+    add("")
+
+    # ---- 6. entry/exit
+    add("## 6. Entry and exit")
     add("")
     if backtest_block and backtest_block.get("metrics"):
         bt = backtest_block
@@ -235,8 +313,34 @@ def build(symbol, tradability, screen, multiples, trend_block, backtest_block, g
         add("Not enough history for this rule.")
     add("")
 
-    # ---- 6. data provenance
-    add("## 6. Where every number came from")
+    # ---- 6b. capital plan
+    plan = trend_block.get("capital_plan")
+    if plan:
+        add("## 6b. Capital plan for this setup (arithmetic, not advice)")
+        add("")
+        add(f"Assumed account: {_fmt(plan['account'], 0)}. Entry {_fmt(plan['entry'], 4)}, "
+            f"stop {_fmt(plan['stop'], 4)} ({_pct(plan['stop_distance_pct'])} away), "
+            f"from a {plan['atr_mult']}x ATR({plan['atr_period']}) stop.")
+        add("")
+        add("| Item | Value |")
+        add("| --- | --- |")
+        add(f"| Risk per trade | {_pct(plan['risk_pct'])} = {_fmt(plan['risk_amount'], 2)} |")
+        add(f"| Shares by risk budget | {plan['shares_by_risk']} |")
+        add(f"| Shares by position cap | {plan['shares_by_position_cap']} |")
+        add(f"| **Position** | **{plan['shares']} shares = {_fmt(plan['notional'], 2)}** |")
+        add(f"| Actual risk if the stop is hit | {_fmt(plan['actual_risk'], 2)} ({_pct(plan['actual_risk_pct'])}) |")
+        add(f"| Target at 2R | {_fmt(plan['targets']['2R'], 4)} |")
+        add(f"| Target at 3R | {_fmt(plan['targets']['3R'], 4)} |")
+        add("")
+        for note in plan.get("notes", []):
+            add(f"- {note}")
+        add("")
+        add("Sizing comes from the stop distance, never from conviction. The percentages are project "
+            "defaults in `config.json`; change them to your own and the numbers follow.")
+        add("")
+
+    # ---- 7. data provenance
+    add("## 7. Where every number came from")
     add("")
     add(f"- Provider: **{fund.provider}**, company {fund.company_name or 'n/a'}, fiscal period {(fund.period_end or 'n/a')[:10]}")
     add(f"- Currency: {fund.currency or 'n/a'}")
