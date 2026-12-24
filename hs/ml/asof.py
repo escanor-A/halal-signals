@@ -28,6 +28,7 @@ import math
 
 from .. import store as store_mod
 from ..prices import Bar, PriceSeries
+from . import context as context_mod
 from . import features
 
 EXTRA_NAMES = [
@@ -83,22 +84,35 @@ def _extras(conn, symbol: str, day: str) -> list[float]:
     return [v if math.isfinite(v) else 0.0 for v in values]
 
 
-def build(conn, symbol: str, horizon: int = 20, cost: float = 0.002) -> dict:
-    """Feature rows for one symbol, each row using only what was public that day."""
+def build(conn, symbol: str, horizon: int = 20, cost: float = 0.002,
+          context: dict | None = None) -> dict:
+    """Feature rows for one symbol, each row using only what was public that day.
+
+    `context` is an optional date -> vector map from hs/ml/context.py. When it is
+    given, its columns are appended to every row; a date missing from the map
+    gets zeros rather than a neighbour's value.
+    """
     series = series_from_store(conn, symbol)
     base = features.build(series, horizon=horizon, cost=cost)
     if base["status"] != "ok":
         base["note"] = base.get("note", "") + " (store series too short for the price features)"
         return base
     X, dates = [], []
+    extra_names = list(EXTRA_NAMES)
+    if context is not None:
+        extra_names += list(context_mod.CONTEXT_NAMES)
+    zero = context_mod.zero_vector()
     for day, row in zip(base["dates"], base["X"]):
-        X.append(row + _extras(conn, symbol, day))
+        values = row + _extras(conn, symbol, day)
+        if context is not None:
+            values = values + list(context.get(day, zero))
+        X.append(values)
         dates.append(day)
     return {
         **base,
         "X": X,
         "dates": dates,
-        "names": list(base["names"]) + EXTRA_NAMES,
+        "names": list(base["names"]) + extra_names,
         "note": (
             "Price and volume features plus as-of fundamentals, filings and headline counts read from "
             "the snapshot store. A missing report is has_report=0 with zero ratios, never an invented "

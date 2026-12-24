@@ -498,7 +498,8 @@ def cmd_mlab(args) -> int:
                 line += f" | not stored: {out['error']}"
             print(line)
             time.sleep(0.5)
-    result = compare.run(conn, symbols, horizon=args.horizon, cost=args.cost, n_folds=args.folds)
+    result = compare.run(conn, symbols, horizon=args.horizon, cost=args.cost, n_folds=args.folds,
+                         use_context=args.context)
     if result["status"] != "ok":
         print(f"{args.market}: {result.get('detail', result['status'])}")
         for symbol, why in (result.get("skipped") or {}).items():
@@ -864,6 +865,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cost", type=float, default=0.002)
     p.add_argument("--folds", type=int, default=5)
     p.add_argument("--import", dest="import_", action="store_true", help="fetch the basket into the store first")
+    p.add_argument("--context", action="store_true", help="add cross-asset and seasonal features")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_mlab)
 

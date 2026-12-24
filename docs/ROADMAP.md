@@ -127,6 +127,29 @@ is not published as a recommendation. Anything stronger needs delisted names and
 a longer, cleaner history than Yahoo provides.
 
 
+### Cross-asset and seasonal context (`hs/ml/context.py`, `mlab --context`)
+
+Added after the 2022 fold failed: market return (21 and 63 sessions, equal-weight
+mean of every stored symbol), breadth (share of symbols above their own 200-day
+average) and a smooth month pair. Same basket, same folds, US, ten years:
+
+| | folds with a positive edge | mean edge | last fold (2025-12 .. 2026-11) |
+| --- | --- | --- | --- |
+| without context | 6 of 8 | +2.88% | AUC 0.462, edge -1.56% |
+| with context | 8 of 8 | +3.17% | AUC 0.497, edge +0.57% |
+
+The context columns fix the fold that failed hardest (2022: AUC 0.504 to 0.548,
+edge -0.44% to +3.17%) and lift the average. They do **not** create an edge in
+the last twelve months: AUC 0.497 is a coin flip and +0.57% over the baseline is
+noise. Nor do they generalise: on the Saudi and Egyptian baskets, with the same
+columns, AUC stays at 0.453-0.487, so neither market shows rank skill.
+
+Read this honestly: the context features were chosen after looking at which fold
+failed, so their improvement is an in-sample design decision, not an
+out-of-sample result. The emerging-market failure is the evidence that it does
+not travel.
+
+
 ## The four layers
 
 | Layer | Status | Notes |

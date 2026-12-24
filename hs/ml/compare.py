@@ -22,19 +22,21 @@ from __future__ import annotations
 import numpy as np
 
 from .. import store as store_mod
-from . import asof, features, models
+from . import asof, context as context_mod, features, models
 
 BASELINES = ("always_up", "buy_and_hold", "sma200")
 
 
-def pooled_rows(conn, symbols, horizon: int = 20, cost: float = 0.002) -> dict:
+def pooled_rows(conn, symbols, horizon: int = 20, cost: float = 0.002,
+                use_context: bool = False) -> dict:
     """Feature rows for every symbol, each stamped with its date."""
     rows = []
     skipped = {}
+    market = context_mod.build_context(conn) if use_context else None
     for symbol in symbols:
         try:
             series = asof.series_from_store(conn, symbol)
-            data = asof.build(conn, symbol, horizon=horizon, cost=cost)
+            data = asof.build(conn, symbol, horizon=horizon, cost=cost, context=market)
         except LookupError as exc:
             skipped[symbol] = str(exc)
             continue
@@ -194,8 +196,8 @@ def walk_forward(pooled: dict, n_folds: int = 5, horizon: int = 20, embargo: int
 
 
 def run(conn, symbols, horizon: int = 20, cost: float = 0.002, n_folds: int = 5,
-        model_names: tuple[str, ...] = ("logistic", "gbm")) -> dict:
-    pooled = pooled_rows(conn, symbols, horizon=horizon, cost=cost)
+        model_names: tuple[str, ...] = ("logistic", "gbm"), use_context: bool = False) -> dict:
+    pooled = pooled_rows(conn, symbols, horizon=horizon, cost=cost, use_context=use_context)
     out = walk_forward(pooled, n_folds=n_folds, horizon=horizon, model_names=model_names)
     out["skipped"] = pooled["skipped"]
     out["requested"] = list(symbols)
