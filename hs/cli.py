@@ -482,6 +482,43 @@ def cmd_split(args) -> int:
     return 0
 
 
+def cmd_kronos(args) -> int:
+    from . import kronos_forecast as kf
+
+    ok, why = kf.available()
+    if not ok:
+        print(why)
+        print("this layer stays off until that is installed; it is not part of screening, purification or zakat.")
+        return 1
+    predictor = kf.load_predictor(args.model, repo_path=args.repo)
+    result = kf.evaluate(args.symbol, dates=args.dates, horizon=args.horizon, lookback=args.lookback,
+                         range_=args.range, cost=args.cost, predictor=predictor,
+                         progress=lambda i, n: print(f"  forecasting {i}/{n}", end="\r", flush=True))
+    print(" " * 40, end="\r")
+    if result["status"] != "ok":
+        print(f"{args.symbol}: {result.get('detail', result['status'])}")
+        return 1
+    print(f"{result['symbol']} - Kronos-mini vs persistence, {result['dates']} evaluation dates, "
+          f"lookback {result['lookback']} bars, cost {result['cost']:.1%}")
+    print(f"{'h':>3} {'dates':>6} {'kronos MAPE':>12} {'persist MAPE':>13} {'dir acc':>8} "
+          f"{'signals':>8} {'hit rate':>9} {'mean ret':>9}")
+    for h, row in result["horizons"].items():
+        if row["kronos_mape"] is None:
+            continue
+        hit = f"{row['signal_hit_rate']:.1%}" if row["signal_hit_rate"] is not None else "n/a"
+        mean_ret = f"{row['mean_signal_return']:+.2%}" if row["mean_signal_return"] is not None else "n/a"
+        print(f"{h:>3} {row['dates']:>6} {row['kronos_mape']:>11.2%} {row['persistence_mape']:>12.2%} "
+              f"{row['direction_accuracy']:>7.1%} {row['signals_over_cost']:>8} {hit:>9} {mean_ret:>9}")
+    print()
+    print(f"verdict: {result['verdict'].upper()}")
+    print(result["rule"])
+    print(result["note"])
+    print("research only: this does not touch the screen, purification, zakat or any entry/exit rule.")
+    if args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_mlab(args) -> int:
     import time
 
@@ -856,6 +893,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_split)
+
+    p = sub.add_parser("kronos", help="EXPERIMENTAL: Kronos-mini candle forecasts scored against persistence")
+    p.add_argument("symbol")
+    p.add_argument("--dates", type=int, default=40, help="how many trading days to forecast from")
+    p.add_argument("--horizon", type=int, default=20)
+    p.add_argument("--lookback", type=int, default=400)
+    p.add_argument("--range", default="3y")
+    p.add_argument("--cost", type=float, default=0.002)
+    p.add_argument("--model", default="NeoQuasar/Kronos-mini")
+    p.add_argument("--repo", default=None, help="path to a clone of github.com/shiyu-coder/Kronos")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_kronos)
 
     p = sub.add_parser("mlab", help="pooled walk-forward: logistic vs gradient boosting against three baselines")
     p.add_argument("--market", default="US", help="US, SA, EG or ALL")

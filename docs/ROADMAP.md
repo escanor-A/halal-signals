@@ -150,6 +150,23 @@ out-of-sample result. The emerging-market failure is the evidence that it does
 not travel.
 
 
+### Kronos forecaster: experimental, measured, and it loses
+
+Added as a research module (`hs/kronos_forecast.py`, `python -m hs kronos`) after
+Abdo asked for it. Kronos-mini, zero-shot, on the equity markets this project
+covers, scored against a persistence baseline on held-out dates with a 20 bps
+cost. Measured 25 Dec 2026: on AAPL (100 evaluation dates) it loses to
+persistence at every horizon (MAPE 1.79% vs 1.15% at h=1, 9.99% vs 4.02% at
+h=20) with directional accuracy 45%/41%/32%; on 2222.SR (30 dates) it loses at
+every horizon; on COMI.CA it wins only at h=5 (30 overlapping windows, and it
+still loses at h=1 and h=20). Full tables and sources: [KRONOS.md](KRONOS.md).
+
+It stays behind a flag: it is not imported by the screen, purification, zakat or
+strategy layers, and it is not a signal. If someone wants it to be more than
+that, the next honest step is fine-tuning on these markets and re-scoring, not
+tuning the evaluation.
+
+
 ## The four layers
 
 | Layer | Status | Notes |
