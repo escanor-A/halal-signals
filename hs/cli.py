@@ -466,6 +466,34 @@ def cmd_split(args) -> int:
     return 0
 
 
+def cmd_store(args) -> int:
+    from . import store
+
+    db_path = args.db or store.DEFAULT_DB
+    conn = store.connect(db_path)
+    for symbol in args.import_symbols or []:
+        out = store.import_symbol(conn, symbol, range_=args.range)
+        line = f"{out['symbol']}: {out['price_days']} price days, {out['fundamentals']} report(s)"
+        if out["error"]:
+            line += f" | not stored: {out['error']}"
+        print(line)
+    cov = store.coverage(conn)
+    if not cov:
+        print(f"store is empty ({db_path})")
+    else:
+        print()
+        print(f"{'symbol':10s} {'days':>6} {'first':>12} {'last':>12} {'reports':>8} {'filings':>8} {'news':>6}")
+        for symbol, row in cov.items():
+            print(f"{symbol:10s} {row['price_days']:>6d} {str(row['first'] or '-'):>12s} {str(row['last'] or '-'):>12s} "
+                  f"{row['fundamentals']:>8d} {row['filings']:>8d} {row['news_days']:>6d}")
+    print()
+    print("note: one row per symbol per day, stamped with the date it describes. Fundamentals are keyed by")
+    print("the day they became public, so a feature read on date t cannot see a report filed after t.")
+    if args.json:
+        print(json.dumps(cov, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_market(args) -> int:
     from . import market_backtest
 
@@ -766,6 +794,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_split)
+
+    p = sub.add_parser("store", help="daily snapshot store: import price days and print what is held")
+    p.add_argument("--db", default=None, help="sqlite file (default: data/snapshots.sqlite3)")
+    p.add_argument("--import", dest="import_symbols", nargs="+", metavar="SYMBOL",
+                   help="fetch and store these symbols now (network)")
+    p.add_argument("--range", default="2y")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_store)
 
     p = sub.add_parser("market", help="one market's strategies on its own basket of real symbols")
     p.add_argument("market", choices=["US", "SA", "EG"])

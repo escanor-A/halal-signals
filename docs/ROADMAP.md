@@ -13,6 +13,31 @@
 - [x] A long-only trend rule with next-bar fills, costs and honest caveats
 - [x] Markdown report per symbol, offline test suite, Egyptian Arabic walkthrough
 
+## Done in v0.4
+
+- [x] **M1 snapshot store** (`hs/store.py`): SQLite tables for a daily price row
+      per symbol, one fundamentals row per fiscal report, filing events and
+      daily news counts. Writes are idempotent on the natural key, so a re-run
+      of a fetch never duplicates a day or a filing.
+- [x] **The as-of rule is enforced and tested.** Fundamentals are keyed by the
+      day the numbers were public, not the fiscal end: `fundamentals_as_of()`
+      returns the newest report visible on a date and nothing later. Our
+      providers do not return the filing date in the same payload, so the
+      importer applies a stated 90-day lag from the fiscal end (a delay, never a
+      leak) and records that reason in the row's `source`. `tests/test_store.py`
+      checks that a report filed later is invisible earlier, and that a missing
+      figure stays NULL instead of becoming zero.
+- [x] `python -m hs store --import 2222.SR AAPL --range 1y` imports real data and
+      prints what is held per symbol. Measured on 24 Dec 2026: 2222.SR 249 price
+      days + FY2025 report (total debt 363.6bn, cash 243.1bn, receivables
+      165.4bn, revenue 1,671.2bn SAR, interest income 8.59bn), AAPL 251 price
+      days, report not stored (Yahoo did not return a fiscal end for it here).
+- [ ] Still missing for M1: the daily collector (a cron that imports the
+      universe and appends news counts and filings), the Form D feed, and the
+      history that only starts accumulating once the collector runs. Until that
+      exists the store holds what a manual import put in it, and no model may
+      claim a longer history than the rows show.
+
 ## The four layers
 
 | Layer | Status | Notes |
@@ -54,9 +79,9 @@ places an order; execution stays manual on a demo account.
 The order of work matters, because a model trained before the data pipeline is
 trustworthy learns the pipeline's bugs:
 
-1. **M1 - daily snapshot store** (`hs/store.py`, SQLite): prices, filings, news
-   and Form D, saved every day. News and Form D have no free history, so the
-   clock only starts when this ships.
+1. **M1 - daily snapshot store** (`hs/store.py`, SQLite) - **built, see below**:
+   prices, filings, news and Form D, saved every day. News and Form D have no
+   free history, so the clock only starts when this ships.
 2. **M2 - point-in-time feature builder** (`hs/features.py`): every feature
    takes an `as_of` date. A test asserts that appending future rows changes no
    past feature value.
