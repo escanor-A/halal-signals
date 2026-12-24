@@ -1,0 +1,412 @@
+{
+  "market": "US",
+  "market_name": "United States (NYSE / Nasdaq)",
+  "currency": "USD",
+  "session": "09:30-16:00 New York time, core session (pre/post market excluded)",
+  "tuning": {
+    "trend_slow_sma": 200,
+    "breakout_lookback": 20,
+    "atr_mult": 3.0,
+    "note": "Wide, liquid market: gaps are common, so the stop is wider and the breakout window is 20 sessions."
+  },
+  "rows": [
+    {
+      "symbol": "AAPL",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 14,
+      "oos_return": 0.08257799780013175,
+      "oos_win_rate": 0.42857142857142855,
+      "is_trades": 41,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "AAPL",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 6,
+      "oos_return": -0.013356418502848522,
+      "oos_win_rate": 0.6666666666666666,
+      "is_trades": 14,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "AAPL",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 11,
+      "oos_return": 0.03219836952012867,
+      "oos_win_rate": 0.5454545454545454,
+      "is_trades": 30,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "AAPL",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 4,
+      "oos_return": 0.044314791301394374,
+      "oos_win_rate": 0.75,
+      "is_trades": 6,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "MSFT",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 10,
+      "oos_return": -0.1462345110262263,
+      "oos_win_rate": 0.2,
+      "is_trades": 53,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "MSFT",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 5,
+      "oos_return": 0.1465104668661832,
+      "oos_win_rate": 0.4,
+      "is_trades": 15,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "MSFT",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 6,
+      "oos_return": -0.11752366996291885,
+      "oos_win_rate": 0.3333333333333333,
+      "is_trades": 28,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "MSFT",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 3,
+      "oos_return": 0.11964163565222519,
+      "oos_win_rate": 1.0,
+      "is_trades": 2,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "NVDA",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 16,
+      "oos_return": -0.3827351228371365,
+      "oos_win_rate": 0.1875,
+      "is_trades": 48,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "NVDA",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 3,
+      "oos_return": 0.07607141036504772,
+      "oos_win_rate": 0.3333333333333333,
+      "is_trades": 19,
+      "verdict": "profitable but with a low win rate",
+      "bars": 2513
+    },
+    {
+      "symbol": "NVDA",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 13,
+      "oos_return": 0.008125461449886462,
+      "oos_win_rate": 0.5384615384615384,
+      "is_trades": 30,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "NVDA",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 0,
+      "oos_return": 0.0,
+      "oos_win_rate": null,
+      "is_trades": 2,
+      "verdict": "no out-of-sample trades",
+      "bars": 2513
+    },
+    {
+      "symbol": "JPM",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 17,
+      "oos_return": -0.11947470825295903,
+      "oos_win_rate": 0.35294117647058826,
+      "is_trades": 37,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "JPM",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 3,
+      "oos_return": 0.020636870811633123,
+      "oos_win_rate": 0.3333333333333333,
+      "is_trades": 13,
+      "verdict": "profitable but with a low win rate",
+      "bars": 2513
+    },
+    {
+      "symbol": "JPM",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 14,
+      "oos_return": -0.07951074325504448,
+      "oos_win_rate": 0.35714285714285715,
+      "is_trades": 28,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "JPM",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 2,
+      "oos_return": 0.24862565048138419,
+      "oos_win_rate": 1.0,
+      "is_trades": 8,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "XOM",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 16,
+      "oos_return": 0.09684154356406283,
+      "oos_win_rate": 0.375,
+      "is_trades": 27,
+      "verdict": "profitable but with a low win rate",
+      "bars": 2513
+    },
+    {
+      "symbol": "XOM",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 5,
+      "oos_return": -0.027323194742355894,
+      "oos_win_rate": 0.2,
+      "is_trades": 12,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "XOM",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 9,
+      "oos_return": 0.09625797909879874,
+      "oos_win_rate": 0.6666666666666666,
+      "is_trades": 28,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "XOM",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 4,
+      "oos_return": 0.03908917512485077,
+      "oos_win_rate": 0.75,
+      "is_trades": 14,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "KO",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 17,
+      "oos_return": -0.19706536613184145,
+      "oos_win_rate": 0.29411764705882354,
+      "is_trades": 39,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "KO",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 5,
+      "oos_return": -0.06905676447283571,
+      "oos_win_rate": 0.2,
+      "is_trades": 13,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "KO",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 7,
+      "oos_return": 0.09158170668544985,
+      "oos_win_rate": 0.5714285714285714,
+      "is_trades": 33,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "KO",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 2,
+      "oos_return": -0.05254815965115267,
+      "oos_win_rate": 0.0,
+      "is_trades": 11,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "JNJ",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 13,
+      "oos_return": 0.08545392400526075,
+      "oos_win_rate": 0.38461538461538464,
+      "is_trades": 29,
+      "verdict": "profitable but with a low win rate",
+      "bars": 2513
+    },
+    {
+      "symbol": "JNJ",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 5,
+      "oos_return": 0.052659387252479206,
+      "oos_win_rate": 0.6,
+      "is_trades": 11,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "JNJ",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 8,
+      "oos_return": 0.013025038368494224,
+      "oos_win_rate": 0.5,
+      "is_trades": 32,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "JNJ",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 4,
+      "oos_return": -0.0009275732450710894,
+      "oos_win_rate": 0.5,
+      "is_trades": 17,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "PG",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 2,
+      "oos_return": -0.0018078330842402623,
+      "oos_win_rate": 0.5,
+      "is_trades": 37,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "PG",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 5,
+      "oos_return": -0.023602630069144315,
+      "oos_win_rate": 0.4,
+      "is_trades": 14,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "PG",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 6,
+      "oos_return": -0.051400949678102714,
+      "oos_win_rate": 0.16666666666666666,
+      "is_trades": 22,
+      "verdict": "losing out of sample",
+      "bars": 2513
+    },
+    {
+      "symbol": "PG",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 4,
+      "oos_return": 0.10093330548658219,
+      "oos_win_rate": 1.0,
+      "is_trades": 11,
+      "verdict": "profitable out of sample",
+      "bars": 2513
+    }
+  ],
+  "summary": [
+    {
+      "strategy": "trend_ma_macd",
+      "symbols": 8,
+      "symbols_with_trades": 8,
+      "oos_trades": 105,
+      "median_oos_return": -0.060641270668599645,
+      "mean_oos_return": -0.07280550949536853,
+      "share_positive": 0.375
+    },
+    {
+      "strategy": "breakout_20d_volume",
+      "symbols": 8,
+      "symbols_with_trades": 8,
+      "oos_trades": 37,
+      "median_oos_return": 0.003640226154392301,
+      "mean_oos_return": 0.02031739093851985,
+      "share_positive": 0.5
+    },
+    {
+      "strategy": "pullback_uptrend",
+      "symbols": 8,
+      "symbols_with_trades": 8,
+      "oos_trades": 74,
+      "median_oos_return": 0.010575249909190343,
+      "mean_oos_return": -0.0009058509716635132,
+      "share_positive": 0.625
+    },
+    {
+      "strategy": "reversion_rsi30",
+      "symbols": 8,
+      "symbols_with_trades": 7,
+      "oos_trades": 23,
+      "median_oos_return": 0.044314791301394374,
+      "mean_oos_return": 0.07130411787860184,
+      "share_positive": 0.7142857142857143
+    }
+  ],
+  "failures": [],
+  "verdict": "measured edge in at least one strategy",
+  "caveats": [
+    "Out-of-sample = the last 30% of each symbol's history; parameters were fixed per market, not fitted per symbol.",
+    "Small samples: a few trades per symbol. Treat the share of positive symbols as a hint, not a result.",
+    "No shorting, no leverage, costs charged per side; a suspended or illiquid name is simply skipped.",
+    "This is a backtest summary, not a recommendation and not a promise of profit."
+  ]
+}

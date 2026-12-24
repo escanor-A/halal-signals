@@ -84,8 +84,17 @@ def _max_drawdown(closes: list[float], window: int = 252) -> float | None:
     return worst
 
 
-def evaluate(series: PriceSeries, config: dict | None = None, today: str | None = None) -> TradabilityResult:
+def evaluate(series: PriceSeries, config: dict | None = None, today: str | None = None,
+             market_liquidity: dict | None = None) -> TradabilityResult:
+    """Thresholds: project defaults, then the market profile, then config.json.
+
+    The market profile wins over the project default because Tadawul and the EGX
+    have different turnover and freshness realities; config.json wins over both,
+    so a user can always override.
+    """
     cfg = dict(DEFAULTS)
+    if market_liquidity:
+        cfg.update({k: v for k, v in market_liquidity.items() if k in DEFAULTS})
     if config:
         cfg.update({k: v for k, v in config.items() if k in DEFAULTS})
 

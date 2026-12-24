@@ -1,0 +1,324 @@
+{
+  "market": "EG",
+  "market_name": "Egypt (EGX)",
+  "currency": "EGP",
+  "session": "10:00-14:30 Cairo time, Sunday to Thursday",
+  "tuning": {
+    "trend_slow_sma": 100,
+    "breakout_lookback": 20,
+    "atr_mult": 2.5,
+    "note": "Thin books and wide limits: the turnover floor is higher in local currency and the stale window is longer, because a suspended name is common."
+  },
+  "rows": [
+    {
+      "symbol": "COMI.CA",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 15,
+      "oos_return": -0.0409458959747494,
+      "oos_win_rate": 0.13333333333333333,
+      "is_trades": 25,
+      "verdict": "losing out of sample",
+      "bars": 2463
+    },
+    {
+      "symbol": "COMI.CA",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 10,
+      "oos_return": -0.01899234477032974,
+      "oos_win_rate": 0.3,
+      "is_trades": 13,
+      "verdict": "losing out of sample",
+      "bars": 2463
+    },
+    {
+      "symbol": "COMI.CA",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 9,
+      "oos_return": 0.27992183923504665,
+      "oos_win_rate": 0.5555555555555556,
+      "is_trades": 21,
+      "verdict": "profitable out of sample",
+      "bars": 2463
+    },
+    {
+      "symbol": "COMI.CA",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 3,
+      "oos_return": 0.001554612671026634,
+      "oos_win_rate": 0.6666666666666666,
+      "is_trades": 11,
+      "verdict": "profitable out of sample",
+      "bars": 2463
+    },
+    {
+      "symbol": "ETEL.CA",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 14,
+      "oos_return": 1.3975002348316186,
+      "oos_win_rate": 0.5714285714285714,
+      "is_trades": 37,
+      "verdict": "profitable out of sample",
+      "bars": 2462
+    },
+    {
+      "symbol": "ETEL.CA",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 9,
+      "oos_return": 1.1951147692751833,
+      "oos_win_rate": 0.7777777777777778,
+      "is_trades": 19,
+      "verdict": "profitable out of sample",
+      "bars": 2462
+    },
+    {
+      "symbol": "ETEL.CA",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 11,
+      "oos_return": 0.4261270106463051,
+      "oos_win_rate": 0.5454545454545454,
+      "is_trades": 30,
+      "verdict": "profitable out of sample",
+      "bars": 2462
+    },
+    {
+      "symbol": "ETEL.CA",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 2,
+      "oos_return": 0.16040803556048933,
+      "oos_win_rate": 1.0,
+      "is_trades": 12,
+      "verdict": "profitable out of sample",
+      "bars": 2462
+    },
+    {
+      "symbol": "HRHO.CA",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 8,
+      "oos_return": -0.044282244689609174,
+      "oos_win_rate": 0.375,
+      "is_trades": 24,
+      "verdict": "losing out of sample",
+      "bars": 2465
+    },
+    {
+      "symbol": "HRHO.CA",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 10,
+      "oos_return": -0.09778261006251354,
+      "oos_win_rate": 0.4,
+      "is_trades": 17,
+      "verdict": "losing out of sample",
+      "bars": 2465
+    },
+    {
+      "symbol": "HRHO.CA",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 14,
+      "oos_return": -0.27580534300949366,
+      "oos_win_rate": 0.14285714285714285,
+      "is_trades": 20,
+      "verdict": "losing out of sample",
+      "bars": 2465
+    },
+    {
+      "symbol": "HRHO.CA",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 4,
+      "oos_return": -0.006683244583771564,
+      "oos_win_rate": 0.5,
+      "is_trades": 14,
+      "verdict": "losing out of sample",
+      "bars": 2465
+    },
+    {
+      "symbol": "SWDY.CA",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 12,
+      "oos_return": 0.1911656527517045,
+      "oos_win_rate": 0.16666666666666666,
+      "is_trades": 19,
+      "verdict": "profitable but with a low win rate",
+      "bars": 2459
+    },
+    {
+      "symbol": "SWDY.CA",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 8,
+      "oos_return": -0.02554436625670886,
+      "oos_win_rate": 0.25,
+      "is_trades": 24,
+      "verdict": "losing out of sample",
+      "bars": 2459
+    },
+    {
+      "symbol": "SWDY.CA",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 11,
+      "oos_return": -0.03337289970065904,
+      "oos_win_rate": 0.36363636363636365,
+      "is_trades": 16,
+      "verdict": "losing out of sample",
+      "bars": 2459
+    },
+    {
+      "symbol": "SWDY.CA",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 4,
+      "oos_return": 0.10781645478771917,
+      "oos_win_rate": 0.75,
+      "is_trades": 8,
+      "verdict": "profitable out of sample",
+      "bars": 2459
+    },
+    {
+      "symbol": "ABUK.CA",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 7,
+      "oos_return": 0.02390740256185353,
+      "oos_win_rate": 0.2857142857142857,
+      "is_trades": 31,
+      "verdict": "profitable but with a low win rate",
+      "bars": 2459
+    },
+    {
+      "symbol": "ABUK.CA",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 9,
+      "oos_return": 0.2763963562769105,
+      "oos_win_rate": 0.4444444444444444,
+      "is_trades": 16,
+      "verdict": "profitable out of sample",
+      "bars": 2459
+    },
+    {
+      "symbol": "ABUK.CA",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 7,
+      "oos_return": -0.11852362162440244,
+      "oos_win_rate": 0.2857142857142857,
+      "is_trades": 22,
+      "verdict": "losing out of sample",
+      "bars": 2459
+    },
+    {
+      "symbol": "ABUK.CA",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 3,
+      "oos_return": -0.038169658434820675,
+      "oos_win_rate": 0.3333333333333333,
+      "is_trades": 5,
+      "verdict": "losing out of sample",
+      "bars": 2459
+    },
+    {
+      "symbol": "TMGH.CA",
+      "strategy": "trend_ma_macd",
+      "kind": "trend",
+      "oos_trades": 9,
+      "oos_return": 0.02481274641416986,
+      "oos_win_rate": 0.2222222222222222,
+      "is_trades": 25,
+      "verdict": "profitable but with a low win rate",
+      "bars": 2459
+    },
+    {
+      "symbol": "TMGH.CA",
+      "strategy": "breakout_20d_volume",
+      "kind": "breakout",
+      "oos_trades": 8,
+      "oos_return": 0.21943244812360008,
+      "oos_win_rate": 0.375,
+      "is_trades": 19,
+      "verdict": "profitable but with a low win rate",
+      "bars": 2459
+    },
+    {
+      "symbol": "TMGH.CA",
+      "strategy": "pullback_uptrend",
+      "kind": "pullback",
+      "oos_trades": 6,
+      "oos_return": -0.07106455993665584,
+      "oos_win_rate": 0.3333333333333333,
+      "is_trades": 26,
+      "verdict": "losing out of sample",
+      "bars": 2459
+    },
+    {
+      "symbol": "TMGH.CA",
+      "strategy": "reversion_rsi30",
+      "kind": "reversion",
+      "oos_trades": 3,
+      "oos_return": -0.06579717166689159,
+      "oos_win_rate": 0.3333333333333333,
+      "is_trades": 11,
+      "verdict": "losing out of sample",
+      "bars": 2459
+    }
+  ],
+  "summary": [
+    {
+      "strategy": "trend_ma_macd",
+      "symbols": 6,
+      "symbols_with_trades": 6,
+      "oos_trades": 65,
+      "median_oos_return": 0.024360074488011696,
+      "mean_oos_return": 0.2586929826491647,
+      "share_positive": 0.6666666666666666
+    },
+    {
+      "strategy": "breakout_20d_volume",
+      "symbols": 6,
+      "symbols_with_trades": 6,
+      "oos_trades": 54,
+      "median_oos_return": 0.10022005167663517,
+      "mean_oos_return": 0.2581040420976903,
+      "share_positive": 0.5
+    },
+    {
+      "strategy": "pullback_uptrend",
+      "symbols": 6,
+      "symbols_with_trades": 6,
+      "oos_trades": 58,
+      "median_oos_return": -0.05221872981865744,
+      "mean_oos_return": 0.03454707093502346,
+      "share_positive": 0.3333333333333333
+    },
+    {
+      "strategy": "reversion_rsi30",
+      "symbols": 6,
+      "symbols_with_trades": 6,
+      "oos_trades": 19,
+      "median_oos_return": -0.002564315956372465,
+      "mean_oos_return": 0.026521504722291884,
+      "share_positive": 0.5
+    }
+  ],
+  "failures": [],
+  "verdict": "measured edge in at least one strategy",
+  "caveats": [
+    "Out-of-sample = the last 30% of each symbol's history; parameters were fixed per market, not fitted per symbol.",
+    "Small samples: a few trades per symbol. Treat the share of positive symbols as a hint, not a result.",
+    "No shorting, no leverage, costs charged per side; a suspended or illiquid name is simply skipped.",
+    "This is a backtest summary, not a recommendation and not a promise of profit."
+  ]
+}

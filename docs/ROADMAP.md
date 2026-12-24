@@ -38,6 +38,9 @@
 - [x] Four strategies with written rules, in-sample and out-of-sample backtests
 - [x] Recommendations tied to the rule that fired, its stop, targets and record
 - [x] Capital presets for BNF and CIS with sources and documented/anecdotal/translation labels
+- [x] Market profiles (US / Tadawul / EGX): session, price limit, liquidity floor, tuning
+- [x] Per-market backtests on 6-8 real symbols each, with a verdict that can be "no measured edge"
+- [x] Phase 2 model: point-in-time features, purged walk-forward, logistic baseline
 
 ## Phase 2 - machine learning (planned, not built)
 

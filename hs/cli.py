@@ -22,6 +22,7 @@ from . import (
     backtest,
     batch,
     fundamentals,
+    markets,
     prices,
     calendar as calendar_mod,
     forecast as forecast_mod,
@@ -91,7 +92,10 @@ def screen_one(symbol: str, args, config: dict) -> dict:
                 f"shares outstanding x last close ({series.last.close} {series.currency} on {series.last.date})"
             )
 
-    trad = tradability.evaluate(series, config.get("tradability"), today=date.today().isoformat())
+    market = markets.for_symbol(symbol)
+    trad = tradability.evaluate(
+        series, config.get("tradability"), today=date.today().isoformat(), market_liquidity=market.liquidity
+    )
     screen = sharia.screen(fund, business_override=override.get("business"))
     mult = valuation.multiples(fund, series.last.close)
 
@@ -324,7 +328,12 @@ def cmd_batch(args) -> int:
                 fund.market_cap = fund.get("shares_outstanding") * series.last.close
                 fund.market_cap_source = f"shares x last close {series.last.close} {series.currency}"
             screen = sharia.screen(fund)
-            trad = tradability.evaluate(series, load_config().get("tradability"), today=date.today().isoformat())
+            trad = tradability.evaluate(
+                series,
+                load_config().get("tradability"),
+                today=date.today().isoformat(),
+                market_liquidity=markets.for_symbol(symbol).liquidity,
+            )
             ratios = {r.rule.id: r for r in screen.ratios}
             row = batch.row_from(
                 symbol,
@@ -435,6 +444,31 @@ def cmd_ml(args) -> int:
         print(f"- {caveat}")
     if args.json:
         print(json.dumps({"features": data["names"], "result": result}, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
+def cmd_market(args) -> int:
+    from . import market_backtest
+
+    result = market_backtest.run_market(args.market, range_=args.range, split=args.split, offline=args.offline)
+    print(f"{result['market']} - {result['market_name']} ({result['currency']})")
+    print(f"session: {result['session']}")
+    print(f"tuning: trend SMA {result['tuning']['trend_slow_sma']}, breakout {result['tuning']['breakout_lookback']}, "
+          f"ATR mult {result['tuning']['atr_mult']}")
+    print()
+    print(f"{'strategy':22s} {'symbols':>8} {'trades':>7} {'median OOS':>11} {'mean OOS':>9} {'share +':>8}")
+    for row in result["summary"]:
+        median = f"{row['median_oos_return']:+.1%}" if row["median_oos_return"] is not None else "n/a"
+        mean = f"{row['mean_oos_return']:+.1%}" if row["mean_oos_return"] is not None else "n/a"
+        share = f"{row['share_positive']:.0%}" if row["share_positive"] is not None else "n/a"
+        print(f"{row['strategy']:22s} {row['symbols']:>8} {row['oos_trades']:>7} {median:>11} {mean:>9} {share:>8}")
+    if result["failures"]:
+        print("\nskipped:", ", ".join(f"{f['symbol']} ({f['error']})" for f in result["failures"]))
+    print(f"\nVERDICT: {result['verdict'].upper()}")
+    for caveat in result["caveats"]:
+        print(f"- {caveat}")
+    if args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
     return 0
 
 
@@ -708,6 +742,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offline", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_strategies)
+
+    p = sub.add_parser("market", help="one market's strategies on its own basket of real symbols")
+    p.add_argument("market", choices=["US", "SA", "EG"])
+    p.add_argument("--range", default="10y")
+    p.add_argument("--split", type=float, default=0.7)
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_market)
 
     p = sub.add_parser("ml", help="trend-score model: walk-forward evaluation, purge and embargo")
     p.add_argument("symbol")

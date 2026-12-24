@@ -316,6 +316,45 @@ class TestModel(unittest.TestCase):
             self.assertIn(result["verdict"], ("no skill measured", "rank skill but no return edge", "skill measured"))
 
 
+class TestMarkets(unittest.TestCase):
+    def test_profiles_are_complete(self):
+        from hs import markets
+
+        for code in ("US", "SA", "EG"):
+            market = markets.MARKETS[code]
+            self.assertTrue(market.session)
+            self.assertTrue(market.price_limit)
+            self.assertIn("min_avg_traded_value_20d", market.liquidity)
+            self.assertIn("atr_mult", market.strategy_tuning)
+            self.assertTrue(market.sources)
+
+    def test_suffix_mapping(self):
+        from hs import markets
+
+        self.assertEqual(markets.for_symbol("2222.SR").code, "SA")
+        self.assertEqual(markets.for_symbol("COMI.CA").code, "EG")
+        self.assertEqual(markets.for_symbol("AAPL").code, "US")
+
+    def test_tuning_changes_the_stop_distance(self):
+        from hs import market_backtest, strategies
+
+        tuned = market_backtest._tuned(strategies.TrendFollowing(), {"atr_mult": 2.5})
+        self.assertEqual(tuned.params["atr_mult"], 2.5)
+        original = strategies.TrendFollowing()
+        self.assertEqual(original.params["atr_mult"], 3.0)  # the original is not mutated
+
+    def test_verdict_needs_all_three_bars(self):
+        from hs import market_backtest
+
+        losing = [{"symbols_with_trades": 6, "median_oos_return": -0.05, "share_positive": 0.3, "oos_trades": 40}]
+        self.assertIn("no measured edge", market_backtest._verdict(losing))
+        few_trades = [{"symbols_with_trades": 6, "median_oos_return": 0.05, "share_positive": 0.7, "oos_trades": 4}]
+        self.assertIn("no measured edge", market_backtest._verdict(few_trades))
+        good = [{"symbols_with_trades": 6, "median_oos_return": 0.05, "share_positive": 0.7, "oos_trades": 40}]
+        self.assertIn("measured edge", market_backtest._verdict(good))
+        self.assertIn("no measured edge", market_backtest._verdict([]))
+
+
 class TestBatch(unittest.TestCase):
     def test_row_has_every_column_and_notes_missing_fields(self):
         from hs import sharia, tradability

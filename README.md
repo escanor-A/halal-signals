@@ -158,6 +158,38 @@ One row per symbol, one column per ratio, plus a `notes` column that lists
 every field that could not be computed. A blank cell is never a pass: the notes
 column says why it is blank.
 
+## One strategy set, three markets
+
+```bat
+python -m hs market US
+python -m hs market SA
+python -m hs market EG
+```
+
+The same four strategies are not run with the same numbers everywhere. Each
+market has a profile in `hs/markets.py`: session, trading week, price limit,
+settlement, a liquidity floor in the local currency, and strategy parameters.
+
+| Market | Session | Days | Price limit | Turnover floor | Trend SMA | ATR mult |
+| --- | --- | --- | --- | --- | --- | --- |
+| US | 09:30-16:00 New York | Mon-Fri | none (LULD bands) | 5,000,000 USD | 200 | 3.0 |
+| Saudi (Tadawul) | 10:00-15:00 Riyadh | Sun-Thu | +/-10% | 1,000,000 SAR | 100 | 2.5 |
+| Egypt (EGX) | 10:00-14:30 Cairo | Sun-Thu | +/-20% (lower for small caps) | 2,000,000 EGP | 100 | 2.5 |
+
+Backtests on 6-8 real symbols per market, 10 years, in-sample 70% and
+out-of-sample 30%, parameters fixed per market rather than fitted per symbol.
+Full tables in `examples/market-US.md`, `market-SA.md`, `market-EG.md`.
+
+| Market | What the out-of-sample window showed | Verdict |
+| --- | --- | --- |
+| US | trend -6.1% median (38% of symbols positive); reversion +4.4% median on 23 trades (71% positive) | measured edge in at least one strategy |
+| Saudi | every strategy negative on the median; reversion -2.1%, trend -6.2% | **no measured edge in this market** |
+| Egypt | trend +2.4% median, breakout +10.0% median, but the mean is far above the median, so one or two names carry it | measured edge in at least one strategy |
+
+The Saudi result is reported as it is: on this basket, with these rules, there
+is no measured edge. Egypt's median/mean gap is the warning that a handful of
+names did the work.
+
 ## Strategies and recommendations
 
 ```bat
@@ -368,6 +400,8 @@ halal-signals/
 │   ├── risk.py           sizing, open risk, daily and drawdown limits
 │   ├── presets.py        capital presets, including BNF and CIS, with sources
 │   ├── strategies.py     four strategies, in-sample and out-of-sample
+│   ├── markets.py        US / Tadawul / EGX profiles
+│   ├── market_backtest.py per-market baskets and verdicts
 │   ├── batch.py          many symbols, one CSV row each
 │   ├── backtest.py       one entry/exit rule, next-bar fills
 │   ├── report.py         Markdown assembly
