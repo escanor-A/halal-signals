@@ -420,7 +420,12 @@ def cmd_ml(args) -> int:
         from .ml import asof
 
         conn = store_mod.connect(args.db or store_mod.DEFAULT_DB)
-        series = asof.series_from_store(conn, args.symbol)
+        try:
+            series = asof.series_from_store(conn, args.symbol)
+        except LookupError:
+            print(f"the store has no price days for {args.symbol}.")
+            print(f"fill it first: python -m hs store --import {args.symbol} --range 5y")
+            return 1
         data = asof.build(conn, args.symbol, horizon=args.horizon, cost=args.cost)
     else:
         series = prices.fetch(args.symbol, range_=args.range, offline=args.offline)
