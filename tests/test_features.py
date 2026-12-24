@@ -148,6 +148,65 @@ class TestForecast(unittest.TestCase):
             self.assertIn(out["verdict"], ("no edge measured", "measured edge", "measured negative edge"))
 
 
+class TestTechnical(unittest.TestCase):
+    def test_sma_is_the_plain_mean(self):
+        from hs.technical import sma
+
+        self.assertEqual(sma([1, 2, 3, 4], 2), 3.5)
+        self.assertIsNone(sma([1, 2], 5))
+
+    def test_rsi_bounds_and_extremes(self):
+        from hs.technical import rsi
+
+        rising = [100 + i for i in range(40)]
+        falling = [200 - i for i in range(40)]
+        self.assertGreater(rsi(rising), 99)
+        self.assertLess(rsi(falling), 1)
+
+    def test_pivots_find_a_clear_peak(self):
+        from hs.technical import pivots
+
+        bars = [Bar(date=f"2026-01-{i+1:02d}", open=10, high=10, low=10, close=10, adjclose=10, volume=1) for i in range(20)]
+        bars[10] = Bar(date="2026-01-11", open=10, high=20, low=10, close=10, adjclose=10, volume=1)
+        found = pivots(bars, k=3)
+        self.assertTrue(any(p["kind"] == "high" and p["price"] == 20 for p in found))
+
+    def test_levels_sit_on_the_right_side_of_the_price(self):
+        from hs import technical
+
+        closes = [100 + (i % 20) for i in range(300)]
+        analysis = technical.analyse(series(closes))
+        block = analysis["levels"]
+        if block.get("status") == "ok":
+            price = analysis["price"]
+            for zone in block["supports"]:
+                self.assertLess(zone["price"], price)
+            for zone in block["resistances"]:
+                self.assertGreater(zone["price"], price)
+
+    def test_weekly_aggregation_uses_five_days(self):
+        from hs.technical import weekly_bars
+
+        # 5-9 January 2026 is Monday to Friday of one ISO week.
+        days = ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"]
+        bars = [Bar(date=day, open=10 + i, high=11 + i, low=9 + i, close=10.5 + i,
+                    adjclose=10.5 + i, volume=100) for i, day in enumerate(days)]
+        weekly = weekly_bars(bars)
+        self.assertEqual(len(weekly), 1)
+        self.assertEqual(weekly[0].open, 10)
+        self.assertEqual(weekly[0].close, 14.5)
+        self.assertEqual(weekly[0].volume, 500)
+
+    def test_reading_never_recommends_a_trade(self):
+        from hs import technical
+
+        analysis = technical.analyse(series([100 + (i % 11) for i in range(400)]))
+        reading = technical.reading(analysis)
+        text = " ".join(reading["bullish"] + reading["tired"] + reading["neutral"]).lower()
+        for banned in ("buy", "sell", "target", "recommend"):
+            self.assertNotIn(banned, text)
+
+
 class TestBatch(unittest.TestCase):
     def test_row_has_every_column_and_notes_missing_fields(self):
         from hs import sharia, tradability

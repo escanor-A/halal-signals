@@ -146,8 +146,94 @@ def build(symbol, tradability, screen, multiples, trend_block, backtest_block, g
     add("Run `python -m hs dcf --help` to compute a DCF once you have chosen the assumptions yourself.")
     add("")
 
-    # ---- 4. trend factors
-    add("## 4. What is moving the stock")
+    # ---- 4. technical picture
+    tech = trend_block.get("technical") or {}
+    tech_reading = trend_block.get("technical_reading") or {}
+    if tech:
+        add("## 4. Technical picture")
+        add("")
+        daily = tech["daily"]
+        weekly = tech["weekly"]
+        add(f"Last close {_fmt(tech['price'], 4)} {tech['currency']} on {tech['last_date']}.")
+        add("")
+        add("| Indicator | Value | Period / rule |")
+        add("| --- | --- | --- |")
+        add(f"| SMA(20) daily | {_fmt(daily['sma_20'])} | 20 sessions, simple |")
+        add(f"| SMA(50) daily | {_fmt(daily['sma_50'])} | 50 sessions, simple |")
+        add(f"| SMA(200) daily | {_fmt(daily['sma_200'])} | 200 sessions, simple |")
+        add(f"| RSI | {_fmt(tech['rsi']['value'], 1)} | 14 sessions, Wilder |")
+        macd_block = tech["macd"]
+        if macd_block.get("status") == "ok":
+            add(f"| MACD | {_fmt(macd_block['macd'], 4)} | EMA(12) - EMA(26) |")
+            add(f"| MACD signal | {_fmt(macd_block['signal'], 4)} | EMA(9) of MACD |")
+            add(f"| MACD histogram | {_fmt(macd_block['histogram'], 4)} | MACD - signal |")
+        add(f"| ATR | {_fmt(tech['atr']['value'], 4)} ({_pct(tech['atr']['pct_of_price'])}) | 14 sessions, Wilder |")
+        vol = tech["volume"]
+        add(f"| Volume vs 20-session average | {_fmt(vol['vs_20'], 2)}x | last session |")
+        add(f"| Volume vs 50-session average | {_fmt(vol['vs_50'], 2)}x | last session |")
+        add("")
+        add("### Multi-timeframe")
+        add("")
+        add("| Check | Daily | Weekly |")
+        add("| --- | --- | --- |")
+        keys = list(daily["checks"].keys())
+        weekly_checks = list(weekly["checks"].items())
+        for i, (label, passed) in enumerate(daily["checks"].items()):
+            weekly_label, weekly_passed = weekly_checks[i] if i < len(weekly_checks) else ("-", None)
+            state = lambda value: "pass" if value else ("unknown" if value is None else "fail")
+            add(f"| {label.replace(' on daily', '')} | {state(passed)} | {state(weekly_passed)} |")
+        add("")
+        add(f"Daily checks: **{daily['score']}** - weekly checks: **{weekly['score']}**. "
+            f"Agreement: **{(tech.get('agreement') or {}).get('verdict', 'n/a')}**.")
+        add("")
+        add("The vote rule is fixed: each timeframe is bullish when at least 3 of its 4 checks pass, "
+            "bearish when at most 1 passes, mixed otherwise.")
+        add("")
+        levels_block = tech.get("levels") or {}
+        if levels_block.get("status") == "ok":
+            add("### Support and resistance")
+            add("")
+            add(f"Rule: {levels_block['rule']}; last {levels_block['lookback_bars']} sessions, "
+                f"{levels_block['pivot_count']} swing points found.")
+            add("")
+            add("| Zone | Price | Distance | ATR units | Touches | Last touch |")
+            add("| --- | --- | --- | --- | --- | --- |")
+            for label, group in (("Resistance", levels_block["resistances"]), ("Support", levels_block["supports"])):
+                for zone in group:
+                    add(
+                        f"| {label} | {_fmt(zone['price'], 4)} | {_pct(zone['distance_pct'])} | "
+                        f"{_fmt(zone['distance_atr'], 2)} | {zone['touches']} | {zone['last_date']} |"
+                    )
+            add("")
+        add("### Reading")
+        add("")
+        if tech_reading.get("bullish"):
+            add("**What looks constructive**")
+            add("")
+            for line in tech_reading["bullish"]:
+                add(f"- {line}")
+            add("")
+        if tech_reading.get("tired"):
+            add("**What looks tired**")
+            add("")
+            for line in tech_reading["tired"]:
+                add(f"- {line}")
+            add("")
+        if tech_reading.get("neutral"):
+            add("**Neutral**")
+            add("")
+            for line in tech_reading["neutral"]:
+                add(f"- {line}")
+            add("")
+        if tech_reading.get("support") or tech_reading.get("resistance"):
+            add(f"- {tech_reading.get('support') or 'no support zone found below the price'}")
+            add(f"- {tech_reading.get('resistance') or 'no resistance zone found above the price'}")
+            add("")
+        add(f"_{tech_reading.get('disclaimer','')}_")
+        add("")
+
+    # ---- 5. trend factors
+    add("## 5. What is moving the stock")
     add("")
     mom = trend_block.get("momentum") or {}
     add("### Price")
@@ -256,7 +342,7 @@ def build(symbol, tradability, screen, multiples, trend_block, backtest_block, g
     add("")
 
     # ---- 5. prediction
-    add("## 5. Prediction, measured")
+    add("## 6. Prediction, measured")
     add("")
     fc = trend_block.get("forecast") or {}
     if fc.get("horizons"):
@@ -284,8 +370,8 @@ def build(symbol, tradability, screen, multiples, trend_block, backtest_block, g
         add("No measured probability for this symbol: not enough history.")
     add("")
 
-    # ---- 6. entry/exit
-    add("## 6. Entry and exit")
+    # ---- 7. entry/exit
+    add("## 7. Entry and exit")
     add("")
     if backtest_block and backtest_block.get("metrics"):
         bt = backtest_block
@@ -316,7 +402,7 @@ def build(symbol, tradability, screen, multiples, trend_block, backtest_block, g
     # ---- 6b. capital plan
     plan = trend_block.get("capital_plan")
     if plan:
-        add("## 6b. Capital plan for this setup (arithmetic, not advice)")
+        add("## 7b. Capital plan for this setup (arithmetic, not advice)")
         add("")
         add(f"Assumed account: {_fmt(plan['account'], 0)}. Entry {_fmt(plan['entry'], 4)}, "
             f"stop {_fmt(plan['stop'], 4)} ({_pct(plan['stop_distance_pct'])} away), "
@@ -339,8 +425,8 @@ def build(symbol, tradability, screen, multiples, trend_block, backtest_block, g
             "defaults in `config.json`; change them to your own and the numbers follow.")
         add("")
 
-    # ---- 7. data provenance
-    add("## 7. Where every number came from")
+    # ---- 8. data provenance
+    add("## 8. Where every number came from")
     add("")
     add(f"- Provider: **{fund.provider}**, company {fund.company_name or 'n/a'}, fiscal period {(fund.period_end or 'n/a')[:10]}")
     add(f"- Currency: {fund.currency or 'n/a'}")

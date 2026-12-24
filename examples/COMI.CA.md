@@ -1,6 +1,6 @@
 # COMI.CA - Commercial International Bank Egypt (CIB) S.A.E.
 
-Generated 2026-12-24T21:09:32 by halal-signals 0.2.0
+Generated 2026-12-24T21:13:11 by halal-signals 0.2.0
 
 Educational tool. It is not a recommendation, not a fatwa, and it does not place orders.
 
@@ -95,7 +95,72 @@ What a fair value would still need, and where to get it:
 
 Run `python -m hs dcf --help` to compute a DCF once you have chosen the assumptions yourself.
 
-## 4. What is moving the stock
+## 4. Technical picture
+
+Last close 129.9700 EGP on 2026-12-23.
+
+| Indicator | Value | Period / rule |
+| --- | --- | --- |
+| SMA(20) daily | 125.68 | 20 sessions, simple |
+| SMA(50) daily | 125.50 | 50 sessions, simple |
+| SMA(200) daily | 131.22 | 200 sessions, simple |
+| RSI | 62.2 | 14 sessions, Wilder |
+| MACD | 0.3275 | EMA(12) - EMA(26) |
+| MACD signal | -0.1294 | EMA(9) of MACD |
+| MACD histogram | 0.4568 | MACD - signal |
+| ATR | 2.2881 (1.76%) | 14 sessions, Wilder |
+| Volume vs 20-session average | 0.94x | last session |
+| Volume vs 50-session average | 0.68x | last session |
+
+### Multi-timeframe
+
+| Check | Daily | Weekly |
+| --- | --- | --- |
+| price above SMA(20) | pass | pass |
+| price above SMA(50) | pass | fail |
+| price above SMA(200) | fail | fail |
+| SMA(50) above SMA(200) | fail | fail |
+
+Daily checks: **2/4** - weekly checks: **1/4**. Agreement: **conflict (mixed daily vs bearish weekly)**.
+
+The vote rule is fixed: each timeframe is bullish when at least 3 of its 4 checks pass, bearish when at most 1 passes, mixed otherwise.
+
+### Support and resistance
+
+Rule: swing high/low = the highest/lowest of 5 bars on each side; points within 0.5 x ATR(14) are one zone; last 250 sessions, 32 swing points found.
+
+| Zone | Price | Distance | ATR units | Touches | Last touch |
+| --- | --- | --- | --- | --- | --- |
+| Resistance | 131.4300 | 1.12% | 0.64 | 2 | 2026-05-21 |
+| Resistance | 133.4700 | 2.69% | 1.53 | 3 | 2026-02-12 |
+| Resistance | 135.3500 | 4.14% | 2.35 | 1 | 2026-08-20 |
+| Support | 129.5967 | -0.29% | -0.16 | 3 | 2026-03-11 |
+| Support | 127.0300 | -2.26% | -1.28 | 4 | 2026-12-07 |
+| Support | 123.8600 | -4.70% | -2.67 | 1 | 2026-11-26 |
+
+### Reading
+
+**What looks constructive**
+
+- MACD is above its signal line and the histogram is widening
+
+**What looks tired**
+
+- price is -0.95% from the daily SMA(200) at 131.22 EGP
+- daily SMA(50) sits below SMA(200)
+- weekly SMA(30) sits below SMA(40)
+- weekly checks pass only 1/4
+
+**Neutral**
+
+- RSI(14) at 62.2: no extreme
+
+- nearest support 129.60 EGP (-0.29%, 3 touches, last 2026-03-11)
+- nearest resistance 131.43 EGP (+1.12%, 2 touches, last 2026-05-21)
+
+_A description of what the indicators show, not a buy or sell recommendation. Every number above is arithmetic on the price series with the period stated; no chart pattern is claimed unless the rule in this module found it._
+
+## 5. What is moving the stock
 
 ### Price
 
@@ -173,7 +238,7 @@ _US filings only. Form D covers private placements by US issuers; it does not co
 - Real-time quotes / order book: broker feed; this tool is end-of-day only
 - Economic calendar / rates decisions: Forex Factory calendar (scrape or paid API)
 
-## 5. Prediction, measured
+## 6. Prediction, measured
 
 **No edge measured: the conditional rate is not better than the unconditional one.**
 
@@ -189,7 +254,7 @@ A base rate is not a model: it is the frequency of an up move on past days that 
 
 _This is a probability from historical frequencies, not a recommendation and not a price target. Execution is manual, on a demo account._
 
-## 6. Entry and exit
+## 7. Entry and exit
 
 Rule: buy when the close is above the 200-day average and above the 20-session high, stop 3.0x ATR(14), exit on a close below the average. Filled at the next session's open.
 
@@ -210,7 +275,7 @@ Rule: buy when the close is above the 200-day average and above the 20-session h
 - Survivorship: the symbol exists today, so delisted failures of the same rule are not in the sample.
 - No execution: this module never talks to a broker and never places an order.
 
-## 6b. Capital plan for this setup (arithmetic, not advice)
+## 7b. Capital plan for this setup (arithmetic, not advice)
 
 Assumed account: 50,000. Entry 129.9700, stop 123.5457 (4.94% away), from a 3.0x ATR(14) stop.
 
@@ -228,7 +293,7 @@ Assumed account: 50,000. Entry 129.9700, stop 123.5457 (4.94% away), from a 3.0x
 
 Sizing comes from the stop distance, never from conviction. The percentages are project defaults in `config.json`; change them to your own and the numbers follow.
 
-## 7. Where every number came from
+## 8. Where every number came from
 
 - Provider: **yahoo**, company Commercial International Bank Egypt (CIB) S.A.E., fiscal period 2025-12-31
 - Currency: EGP

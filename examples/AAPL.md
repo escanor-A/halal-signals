@@ -1,6 +1,6 @@
 # AAPL - Apple Inc.
 
-Generated 2026-12-24T21:09:30 by halal-signals 0.2.0
+Generated 2026-12-24T21:13:08 by halal-signals 0.2.0
 
 Educational tool. It is not a recommendation, not a fatwa, and it does not place orders.
 
@@ -97,7 +97,70 @@ What a fair value would still need, and where to get it:
 
 Run `python -m hs dcf --help` to compute a DCF once you have chosen the assumptions yourself.
 
-## 4. What is moving the stock
+## 4. Technical picture
+
+Last close 345.6700 USD on 2026-12-24.
+
+| Indicator | Value | Period / rule |
+| --- | --- | --- |
+| SMA(20) daily | 343.42 | 20 sessions, simple |
+| SMA(50) daily | 345.69 | 50 sessions, simple |
+| SMA(200) daily | 312.31 | 200 sessions, simple |
+| RSI | 53.0 | 14 sessions, Wilder |
+| MACD | -2.0052 | EMA(12) - EMA(26) |
+| MACD signal | -2.4306 | EMA(9) of MACD |
+| MACD histogram | 0.4255 | MACD - signal |
+| ATR | 6.6295 (1.92%) | 14 sessions, Wilder |
+| Volume vs 20-session average | 0.27x | last session |
+| Volume vs 50-session average | 0.25x | last session |
+
+### Multi-timeframe
+
+| Check | Daily | Weekly |
+| --- | --- | --- |
+| price above SMA(20) | pass | fail |
+| price above SMA(50) | fail | pass |
+| price above SMA(200) | pass | pass |
+| SMA(50) above SMA(200) | pass | pass |
+
+Daily checks: **3/4** - weekly checks: **3/4**. Agreement: **aligned bullish**.
+
+The vote rule is fixed: each timeframe is bullish when at least 3 of its 4 checks pass, bearish when at most 1 passes, mixed otherwise.
+
+### Support and resistance
+
+Rule: swing high/low = the highest/lowest of 5 bars on each side; points within 0.5 x ATR(14) are one zone; last 250 sessions, 31 swing points found.
+
+| Zone | Price | Distance | ATR units | Touches | Last touch |
+| --- | --- | --- | --- | --- | --- |
+| Resistance | 346.0200 | 0.10% | 0.05 | 3 | 2026-10-13 |
+| Resistance | 353.2150 | 2.18% | 1.14 | 2 | 2026-12-08 |
+| Resistance | 360.1650 | 4.19% | 2.19 | 2 | 2026-11-13 |
+| Support | 339.6300 | -1.75% | -0.91 | 2 | 2026-11-20 |
+| Support | 334.9900 | -3.09% | -1.61 | 1 | 2026-07-17 |
+| Support | 324.7800 | -6.04% | -3.15 | 3 | 2026-10-01 |
+
+### Reading
+
+**What looks constructive**
+
+- price is +10.68% from the daily SMA(200) at 312.31 USD
+- daily SMA(50) sits above SMA(200)
+- weekly SMA(30) sits above SMA(40)
+- weekly checks pass 3/4 (price above SMA(30) on weekly, price above SMA(40) on weekly, SMA(30) above SMA(40) on weekly)
+- MACD is above its signal line and the histogram is widening
+
+**Neutral**
+
+- RSI(14) at 53.0: no extreme
+- last session volume is thin at 0.27x its 20-session average
+
+- nearest support 339.63 USD (-1.75%, 2 touches, last 2026-11-20)
+- nearest resistance 346.02 USD (+0.10%, 3 touches, last 2026-10-13)
+
+_A description of what the indicators show, not a buy or sell recommendation. Every number above is arithmetic on the price series with the period stated; no chart pattern is claimed unless the rule in this module found it._
+
+## 5. What is moving the stock
 
 ### Price
 
@@ -184,7 +247,7 @@ _US filings only. Form D covers private placements by US issuers; it does not co
 - Real-time quotes / order book: broker feed; this tool is end-of-day only
 - Economic calendar / rates decisions: Forex Factory calendar (scrape or paid API)
 
-## 5. Prediction, measured
+## 6. Prediction, measured
 
 **No edge measured: the conditional rate is not better than the unconditional one.**
 
@@ -200,7 +263,7 @@ A base rate is not a model: it is the frequency of an up move on past days that 
 
 _This is a probability from historical frequencies, not a recommendation and not a price target. Execution is manual, on a demo account._
 
-## 6. Entry and exit
+## 7. Entry and exit
 
 Rule: buy when the close is above the 200-day average and above the 20-session high, stop 3.0x ATR(14), exit on a close below the average. Filled at the next session's open.
 
@@ -221,7 +284,7 @@ Rule: buy when the close is above the 200-day average and above the 20-session h
 - Survivorship: the symbol exists today, so delisted failures of the same rule are not in the sample.
 - No execution: this module never talks to a broker and never places an order.
 
-## 6b. Capital plan for this setup (arithmetic, not advice)
+## 7b. Capital plan for this setup (arithmetic, not advice)
 
 Assumed account: 50,000. Entry 345.6700, stop 326.3543 (5.59% away), from a 3.0x ATR(14) stop.
 
@@ -238,7 +301,7 @@ Assumed account: 50,000. Entry 345.6700, stop 326.3543 (5.59% away), from a 3.0x
 
 Sizing comes from the stop distance, never from conviction. The percentages are project defaults in `config.json`; change them to your own and the numbers follow.
 
-## 7. Where every number came from
+## 8. Where every number came from
 
 - Provider: **edgar**, company Apple Inc., fiscal period 2026-09-26
 - Currency: USD

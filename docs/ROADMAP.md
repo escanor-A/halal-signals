@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | 1. Sharia screening | **working** | business activity proxy, seven ratios from AAOIFI + MSCI, purification |
 | 2. ML trend score | planned | [ML-PLAN.md](ML-PLAN.md) |
-| 3. Analysis (technical, factors, news, events, prediction) | **working** | momentum, filings, news tagging, earnings and macro dates, measured base rates |
+| 3. Analysis (technical, factors, news, events, prediction) | **working** | indicators with stated periods, swing-based support/resistance, multi-timeframe agreement, filings, news tagging, earnings and macro dates, measured base rates |
 | 4. Capital management | **working** | sizing from the stop, open-risk cap, daily loss limit, drawdown limit, capped allocation |
 
 ## Done in v0.3
@@ -29,6 +29,9 @@
 - [x] Batch screening with CSV export and a notes column for missing fields
 - [x] Capital rules: position sizing, open risk, daily limit, drawdown, allocation
 - [x] Measured prediction: base rates with sample size, 95% interval, "no edge measured"
+- [x] Technical layer: SMA 20/50/200, RSI(14), MACD(12/26/9), ATR(14), volume ratios
+- [x] Support and resistance from swing points, clustered by ATR, with touch counts
+- [x] Daily/weekly agreement with a fixed voting rule
 - [x] News event tagging without an invented sentiment score
 - [x] Dated events: earnings, ex-dividend, FRED macro levels, manual events CSV
 - [x] Competitor survey: [COMPETITORS.md](COMPETITORS.md)

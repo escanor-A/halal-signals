@@ -62,6 +62,7 @@ python -m hs screen AAPL MSFT COMI.CA --out reports
 python -m hs trend 2222.SR
 python -m hs startups
 python -m hs backtest AAPL --range 10y --slow 200 --breakout 20
+python -m hs technical 2222.SR
 python -m hs forecast 2222.SR
 python -m hs purify examples/holdings.example.json
 python -m hs zakat examples/holdings.example.json --currency EGP
@@ -169,6 +170,30 @@ position weight. The module also checks total open risk, the daily loss limit
 and the drawdown limit before it says `ALLOWED`. Every percentage is a project
 default in `config.json` and is printed with the calculation. These are
 formulas, not recommendations, and nothing here places an order.
+
+## Technical picture
+
+Every report carries a technical section built from the price series, with the
+period printed next to every number: SMA 20/50/200, RSI(14, Wilder), MACD
+(12/26/9), ATR(14), and volume against its 20- and 50-session averages.
+
+**Support and resistance** come from swing points, defined once and applied
+everywhere: a swing high is the highest high of the 5 bars on each side, a swing
+low the mirror, and points within 0.5 x ATR(14) of each other are one zone. The
+table lists each zone with its distance from the price in percent and in ATR
+units, how many times it was touched, and when it was last touched. No diagonal
+trendlines, no patterns that only exist in hindsight.
+
+**Multi-timeframe**: the same four checks (price above the fast, mid and slow
+average, and the mid above the slow) run on daily bars (20/50/200) and on weekly
+bars built from ISO weeks (10/30/40 weeks). Each timeframe votes bullish at 3 of
+4 checks, bearish at 1 or fewer, mixed in between; the report prints the two
+votes and whether they agree.
+
+**The reading** is a few sentences listing what looks constructive, what looks
+tired, and where the nearest support and resistance sit. It is a description,
+not a recommendation, and a test in the suite asserts that the text never says
+buy, sell, target or recommend.
 
 ## News and dated events
 
@@ -309,6 +334,7 @@ halal-signals/
 │   ├── sharia.py         AAOIFI + MSCI rules, activity proxy, purification
 │   ├── valuation.py      multiples, DCF, input sources
 │   ├── trend.py          momentum, filings, news, startup radar
+│   ├── technical.py      indicators, swing-based levels, multi-timeframe
 │   ├── news.py           keyword event tagging, no sentiment score
 │   ├── calendar.py       earnings, ex-dividend, FRED macro, manual events
 │   ├── forecast.py       measured base rates with intervals

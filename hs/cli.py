@@ -28,6 +28,7 @@ from . import (
     news as news_mod,
     purification,
     report,
+    technical,
     risk,
     sharia,
     tradability,
@@ -108,6 +109,8 @@ def screen_one(symbol: str, args, config: dict) -> dict:
             "manual": calendar_mod.manual_events(getattr(args, "events", None)),
         },
         "forecast": forecast_mod.forecast(series, cost=(load_config().get("forecast") or {}).get("cost", 0.002)),
+        "technical": (tech_analysis := technical.analyse(series)),
+        "technical_reading": technical.reading(tech_analysis),
         "unavailable": [row for row in trend.availability() if row["status"] in ("not available", "partial")],
     }
 
@@ -390,6 +393,32 @@ def cmd_trend(args) -> int:
     return 0
 
 
+def cmd_technical(args) -> int:
+    series = prices.fetch(args.symbol, range_=args.range, offline=args.offline)
+    analysis = technical.analyse(series)
+    reading = technical.reading(analysis)
+    print(f"{analysis['symbol']} {analysis['price']:,.4f} {analysis['currency']} on {analysis['last_date']}")
+    print(f"daily {analysis['daily']['score']} | weekly {analysis['weekly']['score']} | "
+          f"agreement: {(analysis.get('agreement') or {}).get('verdict')}")
+    print(f"RSI(14) {analysis['rsi']['value']:.1f} | MACD {analysis['macd'].get('macd'):.4f} | "
+          f"ATR(14) {analysis['atr']['value']:.4f}")
+    levels_block = analysis["levels"]
+    if levels_block.get("status") == "ok":
+        for zone in levels_block["resistances"][:2]:
+            print(f"resistance {zone['price']:,.2f} ({zone['distance_pct']:+.2%}, {zone['touches']} touches)")
+        for zone in levels_block["supports"][:2]:
+            print(f"support    {zone['price']:,.2f} ({zone['distance_pct']:+.2%}, {zone['touches']} touches)")
+    for line in reading["bullish"]:
+        print(f"+ {line}")
+    for line in reading["tired"]:
+        print(f"- {line}")
+    for line in reading["neutral"]:
+        print(f"~ {line}")
+    if args.json:
+        print(json.dumps({"analysis": analysis, "reading": reading}, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_forecast(args) -> int:
     series = prices.fetch(args.symbol, range_=args.range, offline=args.offline)
     result = forecast_mod.forecast(series, cost=args.cost)
@@ -567,6 +596,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--open", type=float, default=0.0)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_risk)
+
+    p = sub.add_parser("technical", help="indicators, levels and multi-timeframe agreement")
+    p.add_argument("symbol")
+    p.add_argument("--range", default="2y")
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_technical)
 
     p = sub.add_parser("forecast", help="measured base-rate probability for a symbol")
     p.add_argument("symbol")
