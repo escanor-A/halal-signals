@@ -415,8 +415,16 @@ def cmd_ml(args) -> int:
     from .ml import evaluate as ml_eval
     from .ml import features as ml_features
 
-    series = prices.fetch(args.symbol, range_=args.range, offline=args.offline)
-    data = ml_features.build(series, horizon=args.horizon, cost=args.cost)
+    if getattr(args, "source", "live") == "store":
+        from . import store as store_mod
+        from .ml import asof
+
+        conn = store_mod.connect(args.db or store_mod.DEFAULT_DB)
+        series = asof.series_from_store(conn, args.symbol)
+        data = asof.build(conn, args.symbol, horizon=args.horizon, cost=args.cost)
+    else:
+        series = prices.fetch(args.symbol, range_=args.range, offline=args.offline)
+        data = ml_features.build(series, horizon=args.horizon, cost=args.cost)
     if data["status"] != "ok":
         print(f"{args.symbol}: {data['detail']}")
         return 1
@@ -813,6 +821,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("ml", help="trend-score model: walk-forward evaluation, purge and embargo")
     p.add_argument("symbol")
+    p.add_argument("--source", choices=["live", "store"], default="live",
+                   help="read features live from the vendor, or from the snapshot store (as-of)")
+    p.add_argument("--db", default=None, help="store file when --source store (default: data/snapshots.sqlite3)")
     p.add_argument("--range", default="10y")
     p.add_argument("--horizon", type=int, default=20)
     p.add_argument("--cost", type=float, default=0.002)

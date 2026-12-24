@@ -32,6 +32,18 @@
       days + FY2025 report (total debt 363.6bn, cash 243.1bn, receivables
       165.4bn, revenue 1,671.2bn SAR, interest income 8.59bn), AAPL 251 price
       days, report not stored (Yahoo did not return a fiscal end for it here).
+- [x] **M2 as-of feature builder** (`hs/ml/asof.py`): the price features plus
+      fundamentals, filing counts and headline counts read from the store, each
+      row using only what was public that day. `tests/test_asof.py` appends
+      future prices, a later report, later filings and later headlines, then
+      asserts that no past row moved. Measured on 24 Dec 2026 (AAPL, 975 rows,
+      4 folds, 20-session horizon): price-only features median AUC 0.769,
+      +store features 0.828, top decile +6.8% vs unconditional +2.2%. The same
+      features on the live 5y series score 0.838, so the store adds no leak;
+      the difference against the earlier 10y run (0.582, no edge) comes from the
+      window, not from the new columns. That instability is the finding: a
+      window-dependent AUC on 157-row folds is not an edge and is not published
+      as one.
 - [ ] Still missing for M1: the daily collector (a cron that imports the
       universe and appends news counts and filings), the Form D feed, and the
       history that only starts accumulating once the collector runs. Until that
