@@ -482,6 +482,51 @@ def cmd_split(args) -> int:
     return 0
 
 
+def cmd_mlab(args) -> int:
+    import time
+
+    from . import store as store_mod
+    from .ml import compare, universe
+
+    conn = store_mod.connect(args.db or store_mod.DEFAULT_DB)
+    symbols = universe.basket(args.market)
+    if args.import_:
+        for symbol in symbols:
+            out = store_mod.import_symbol(conn, symbol, range_=args.range)
+            line = f"import {symbol}: {out['price_days']} price days"
+            if out["error"]:
+                line += f" | not stored: {out['error']}"
+            print(line)
+            time.sleep(0.5)
+    result = compare.run(conn, symbols, horizon=args.horizon, cost=args.cost, n_folds=args.folds)
+    if result["status"] != "ok":
+        print(f"{args.market}: {result.get('detail', result['status'])}")
+        for symbol, why in (result.get("skipped") or {}).items():
+            print(f"  skipped {symbol}: {why}")
+        return 1
+    print()
+    print(f"{args.market}: {result['rows']} pooled rows, {result['symbols']} symbols, "
+          f"{len(result['folds'])} folds, horizon {args.horizon} sessions, cost {args.cost:.1%}")
+    print(f"{'model':10s} {'median AUC':>11} {'top decile':>11} {'edge vs best':>13}  verdict")
+    for name, stats in result["summary"].items():
+        auc = f"{stats['median_auc']:.3f}" if stats["median_auc"] is not None else "n/a"
+        print(f"{name:10s} {auc:>11} {stats['mean_top_decile_return']:>10.2%} "
+              f"{stats['edge_over_best_baseline']:>12.2%}  {stats['verdict']}")
+    base = result["baselines"]
+    print(f"baselines: always-up {base['always_up']:+.2%} | buy and hold {base['buy_and_hold']:+.2%} | "
+          f"SMA200 filter {base['sma200']:+.2%}")
+    print()
+    for caveat in result["caveats"]:
+        print(f"- {caveat}")
+    if result["skipped"]:
+        print()
+        for symbol, why in result["skipped"].items():
+            print(f"skipped {symbol}: {why}")
+    if args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_store(args) -> int:
     from . import store
 
@@ -810,6 +855,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_split)
+
+    p = sub.add_parser("mlab", help="pooled walk-forward: logistic vs gradient boosting against three baselines")
+    p.add_argument("--market", default="US", help="US, SA, EG or ALL")
+    p.add_argument("--db", default=None, help="store file (default: data/snapshots.sqlite3)")
+    p.add_argument("--range", default="5y", help="history to import when --import is used")
+    p.add_argument("--horizon", type=int, default=20)
+    p.add_argument("--cost", type=float, default=0.002)
+    p.add_argument("--folds", type=int, default=5)
+    p.add_argument("--import", dest="import_", action="store_true", help="fetch the basket into the store first")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_mlab)
 
     p = sub.add_parser("store", help="daily snapshot store: import price days and print what is held")
     p.add_argument("--db", default=None, help="sqlite file (default: data/snapshots.sqlite3)")

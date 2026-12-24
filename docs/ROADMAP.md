@@ -50,6 +50,54 @@
       exists the store holds what a manual import put in it, and no model may
       claim a longer history than the rows show.
 
+## M3 + M4 + wider universe: measured, and the answer is no
+
+Built: `hs/ml/models.py` (logistic plus a small gradient-boosted tree ensemble in
+numpy), `hs/ml/compare.py` (one pooled walk-forward, both models on the same
+folds, three baselines in money terms), `hs/ml/universe.py` (the measurement
+baskets), and `python -m hs mlab --market US|SA|EG|ALL`. Folds are contiguous in
+time, purged by the 20-session label horizon, embargoed 5 sessions, and
+standardised on training rows only.
+
+Measured 24 Dec 2026, horizon 20 sessions, 20 bps cost in the label, 5 folds:
+
+| basket | rows | symbols | model | median AUC | top decile | best baseline | edge |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| US | 9,750 | 10 | logistic | 0.607 | +3.64% | +1.30% | **+2.34%** |
+| US | 9,750 | 10 | gbm | 0.581 | +3.19% | +1.30% | +1.89% |
+| SA | 4,827 | 5 | logistic | 0.456 | +0.01% | -0.72% | +0.72% |
+| SA | 4,827 | 5 | gbm | 0.443 | -1.12% | -0.72% | -0.41% |
+| EG | 3,716 | 4 | logistic | 0.447 | -0.53% | +3.81% | -4.34% |
+| EG | 3,716 | 4 | gbm | 0.453 | +4.01% | +3.81% | +0.19% |
+| ALL | 18,293 | 19 | logistic | 0.565 | +3.24% | +1.42% | +1.83% |
+| ALL | 18,293 | 19 | gbm | 0.531 | +1.77% | +1.42% | +0.36% |
+
+The averages hide the thing that matters. Fold by fold on the pooled basket:
+
+| fold | test window | AUC | top decile | best baseline | edge |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2023-09-06 .. 2024-04-28 | 0.586 | +3.78% | +2.27% | +1.51% |
+| 2 | 2024-04-28 .. 2024-12-18 | 0.565 | +8.41% | +1.68% | +6.73% |
+| 3 | 2024-12-18 .. 2025-08-14 | 0.589 | +3.93% | +0.68% | +3.24% |
+| 4 | 2025-08-14 .. 2026-04-06 | 0.487 | +2.93% | +2.18% | +0.75% |
+| 5 | 2026-04-07 .. 2026-11-25 | 0.479 | -2.83% | +0.71% | **-3.54%** |
+
+**Verdict: no edge today.** The rank skill is real in the first three folds
+(2023-09 to 2025-08) and gone in the last two: AUC below 0.5 means the ordering
+is worse than random, and in the most recent fold the top decile loses to simply
+holding the basket (hit rate 41%, -2.83% against +0.71%). A model that worked
+until mid-2025 and has not worked since is a documented negative result, not a
+signal, and nothing here is published as a recommendation.
+
+Also measured: horizon 10 on the US basket gives AUC 0.563 and +1.51% against
++0.60% (edge +0.91%), so the decay is not an artefact of the 20-session horizon.
+
+What would be needed before any claim: more folds, a longer history than Yahoo
+gives for free, delisted names (the current baskets are survivorship-biased and
+that flatters every long-only number here), and a reason to believe the 2023-25
+effect is not a regime that has ended.
+
+
 ## The four layers
 
 | Layer | Status | Notes |
