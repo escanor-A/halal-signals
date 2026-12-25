@@ -482,6 +482,39 @@ def cmd_split(args) -> int:
     return 0
 
 
+def cmd_collect(args) -> int:
+    from . import collect as collect_mod
+    from . import store as store_mod
+    from .ml import universe
+
+    conn = store_mod.connect(args.db or store_mod.DEFAULT_DB)
+    symbols = list(args.symbols or []) or universe.basket(args.market)
+    report = collect_mod.collect(
+        conn, symbols, range_=args.range,
+        log=lambda symbol, entry: print(
+            f"  {symbol:<10s} {entry['prices']:>5d} price days  {entry['fundamentals']} report  "
+            f"{entry['filings']:>2d} filings  {entry['news']:>2d} headlines"
+            + (f"  | {entry['notes'][0]}" if entry["notes"] else "")),
+    )
+    print()
+    print(f"collected {report['date']}: {report['covered']} symbols, "
+          f"{report['totals']['prices']} price rows, {report['totals']['fundamentals']} reports, "
+          f"{report['totals']['filings']} filings, {report['totals']['news']} headlines")
+    if report["failed"]:
+        print(f"symbols with a note: {', '.join(report['failed'])}")
+    coverage = store_mod.coverage(conn)
+    print()
+    print(f"{'symbol':10s} {'days':>6} {'first':>12} {'last':>12} {'reports':>8} {'filings':>8} {'news':>6}")
+    for symbol, row in coverage.items():
+        print(f"{symbol:10s} {row['price_days']:>6d} {str(row['first'] or '-'):>12s} {str(row['last'] or '-'):>12s} "
+              f"{row['fundamentals']:>8d} {row['filings']:>8d} {row['news_days']:>6d}")
+    print()
+    print("one row per symbol per day; nothing here back-fills headlines, because the feed has no archive.")
+    if args.json:
+        print(json.dumps({"report": report, "coverage": coverage}, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_kronos(args) -> int:
     from . import kronos_forecast as kf
 
@@ -897,6 +930,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_split)
+
+    p = sub.add_parser("collect", help="daily collector: append one day of prices, reports, filings and headlines")
+    p.add_argument("--market", default="ALL", help="US, SA, EG or ALL (default ALL)")
+    p.add_argument("--symbols", nargs="+", default=None, help="explicit symbols instead of a market basket")
+    p.add_argument("--range", default="5y")
+    p.add_argument("--db", default=None, help="store file (default: data/snapshots.sqlite3)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_collect)
 
     p = sub.add_parser("kronos", help="EXPERIMENTAL: Kronos-mini candle forecasts scored against persistence")
     p.add_argument("symbol")

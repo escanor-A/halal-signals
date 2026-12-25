@@ -44,11 +44,21 @@
       window, not from the new columns. That instability is the finding: a
       window-dependent AUC on 157-row folds is not an edge and is not published
       as one.
-- [ ] Still missing for M1: the daily collector (a cron that imports the
-      universe and appends news counts and filings), the Form D feed, and the
-      history that only starts accumulating once the collector runs. Until that
-      exists the store holds what a manual import put in it, and no model may
-      claim a longer history than the rows show.
+- [x] **M1 daily collector** (`hs/collect.py`, `python -m hs collect`): one run
+      appends a day for every symbol in a basket - prices, the latest fiscal
+      report, recent SEC filings and a headline count - and prints what it
+      wrote per symbol plus what the store now holds. Re-running replaces a day
+      instead of duplicating it (every write is keyed by symbol and date). A
+      symbol that fails is recorded and the run continues; a Tadawul or EGX
+      symbol records zero filings with the reason instead of borrowing someone
+      else's. Cron line is in the module docstring. Measured on 25 Dec 2026 over
+      the full basket (20 symbols): 24,829 price rows, 20 reports, 250 SEC
+      filings (US only), 438 headlines, no failures.
+- [ ] Still missing for M1: the Form D feed (the collector stores SEC filings
+      per company, not the market-wide Form D stream), and history: headline
+      counts only start the day the collector first runs, because Google News
+      RSS has no free archive. Nothing is back-filled, and no model may claim a
+      longer history than the rows show.
 
 ## M3 + M4 + wider universe: measured, and the answer is no
 
