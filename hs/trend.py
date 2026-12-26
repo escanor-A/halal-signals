@@ -159,12 +159,14 @@ def _atom_entries(url: str, limit: int, offline: bool) -> list[dict]:
     return out
 
 
-def startup_radar(limit: int = 15, offline: bool = False) -> dict:
+def startup_radar(limit: int = 15, offline: bool = False, parse_amounts: bool = True) -> dict:
     """New private fundraising rounds, from SEC Form D filings.
 
     Form D is filed when a company raises private capital under Regulation D.
-    It gives the issuer name and a link; the amount is inside the filing's XML,
-    which this tool does not parse yet (listed in ROADMAP.md).
+    The feed gives the issuer and a link; the offering size, the industry and
+    the amount already sold are inside the filing's XML, parsed by
+    hs/sec_forms.py. Many issuers declare "Indefinite" instead of an amount, and
+    that is reported as "not stated" rather than as zero.
     """
     try:
         form_d = _atom_entries(FORM_D_URL.format(form="D", count=max(limit, 10)), limit, offline)
@@ -174,6 +176,26 @@ def startup_radar(limit: int = 15, offline: bool = False) -> dict:
         s1 = _atom_entries(FORM_D_URL.format(form="S-1", count=10), min(limit, 10), offline)
     except (net.HttpError, ET.ParseError):
         s1 = []
+    if parse_amounts:
+        from . import sec_forms
+
+        for round_ in form_d:
+            try:
+                parsed = sec_forms.fetch_form_d(round_["url"], offline=offline)
+                round_.update({
+                    "company": parsed["company"] or round_["title"],
+                    "industry": parsed["industry"],
+                    "offering_amount": parsed["offering_amount"],
+                    "amount_sold": parsed["amount_sold"],
+                    "amount_remaining": parsed["amount_remaining"],
+                    "offering_amount_text": parsed["offering_amount_text"],
+                    "investors": parsed["investors"],
+                    "is_amendment": parsed["is_amendment"],
+                    "filed": parsed["signed"],
+                    "notes": parsed["notes"],
+                })
+            except Exception as exc:  # a broken filing must not kill the list
+                round_["parse_error"] = str(exc)
     return {
         "available": bool(form_d),
         "source": "SEC EDGAR latest filings feed (Form D = private placement, S-1 = IPO registration)",
@@ -188,6 +210,67 @@ def startup_radar(limit: int = 15, offline: bool = False) -> dict:
     }
 
 
+def insider_activity(symbol: str, limit: int = 10, offline: bool = False) -> dict:
+    """Recent insider transactions, with the share counts and prices parsed.
+
+    Form 4 is filed within two business days of an insider trade. The amounts
+    live in the filing XML, so they are parsed rather than guessed from the form
+    title. US issuers only: there is no free equivalent feed for Saudi or
+    Egyptian listings, and this says so instead of returning an empty list that
+    looks like "no insider buying".
+    """
+    from . import sec_forms
+
+    if symbol.upper().endswith((".SR", ".CA")):
+        return {"available": False, "symbol": symbol.upper(), "items": [],
+                "reason": "Form 4 covers US issuers only; no free insider feed for this listing"}
+    cik = edgar.ticker_to_cik(symbol, offline=offline)
+    if not cik:
+        return {"available": False, "symbol": symbol.upper(), "items": [],
+                "reason": "no CIK for this symbol, so EDGAR has no filings to read"}
+    try:
+        rows = edgar.recent_filings(cik, forms=("4",), limit=limit, offline=offline)
+    except (net.HttpError, ET.ParseError) as exc:
+        return {"available": False, "symbol": symbol.upper(), "items": [], "reason": str(exc)}
+
+    items, failures = [], []
+    for row in rows:
+        try:
+            parsed = sec_forms.fetch_form_4(row["url"], offline=offline)
+        except Exception as exc:
+            failures.append({"filed": row.get("filing_date", ""), "error": str(exc)})
+            continue
+        items.append({
+            "filed": row.get("filing_date", ""),
+            "owner": parsed["owner"],
+            "title": parsed["officer_title"],
+            "is_director": parsed["is_director"],
+            "is_officer": parsed["is_officer"],
+            "transactions": parsed["transactions"],
+            "totals": parsed["totals"],
+            "url": parsed["url"],
+        })
+
+    buys = [t for item in items for t in item["transactions"] if t["code"] == "P"]
+    sells = [t for item in items for t in item["transactions"] if t["code"] == "S"]
+    return {
+        "available": bool(items),
+        "symbol": symbol.upper(),
+        "source": "SEC EDGAR Form 4 filings (amounts parsed from the filing XML)",
+        "items": items,
+        "failures": failures,
+        "summary": {
+            "filings": len(items),
+            "purchases": len(buys),
+            "purchase_value": sum(t["value"] or 0.0 for t in buys),
+            "sales": len(sells),
+            "sale_value": sum(t["value"] or 0.0 for t in sells),
+        },
+        "note": ("A purchase or a sale is a fact from the filing, not a signal: insiders sell for many reasons. "
+                 "Codes follow SEC conventions (P purchase, S sale, A award, M option exercise, F withholding)."),
+    }
+
+
 def availability() -> list[dict]:
     return [
         {"factor": "Price momentum", "status": "available", "source": "Yahoo Finance chart API", "free": True},
@@ -197,7 +280,7 @@ def availability() -> list[dict]:
         {"factor": "Startup funding rounds (Egypt / Gulf)", "status": "not available", "source": "MAGNiTT, Crunchbase (paid)", "free": False},
         {"factor": "Analyst estimates, price targets, consensus growth", "status": "not available", "source": "FMP, EODHD, Zacks (paid)", "free": False},
         {"factor": "Options flow / short interest history", "status": "not available", "source": "exchange data feeds (paid)", "free": False},
-        {"factor": "Insider buying/selling amounts", "status": "partial", "source": "Form 4 filings exist on EDGAR; the amounts are inside the XML and are not parsed yet", "free": True},
+        {"factor": "Insider buying/selling amounts", "status": "available", "source": "SEC EDGAR Form 4 filings, amounts parsed from the XML (US issuers only)", "free": True},
         {"factor": "Real-time quotes / order book", "status": "not available", "source": "broker feed; this tool is end-of-day only", "free": False},
         {"factor": "Economic calendar / rates decisions", "status": "not available", "source": "Forex Factory calendar (scrape or paid API)", "free": False},
     ]

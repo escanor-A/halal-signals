@@ -482,6 +482,35 @@ def cmd_split(args) -> int:
     return 0
 
 
+def cmd_insiders(args) -> int:
+    from . import trend
+
+    data = trend.insider_activity(args.symbol, limit=args.limit, offline=args.offline)
+    if not data["available"]:
+        print(f"{data['symbol']}: {data.get('reason', 'no insider filings parsed')}")
+        return 1
+    print(f"{data['symbol']} - insider transactions from Form 4 ({data['summary']['filings']} filings)")
+    print(data["source"])
+    for item in data["items"]:
+        who = item["owner"] + (f" ({item['title']})" if item["title"] else "")
+        print()
+        print(f"{item['filed']}  {who}")
+        for t in item["transactions"]:
+            value = f"{t['value']:,.0f}" if t["value"] is not None else "n/a"
+            shares = f"{t['shares']:,.0f}" if t["shares"] is not None else "n/a"
+            price = f"{t['price']:,.2f}" if t["price"] is not None else "n/a"
+            print(f"   {t['code']} {t['meaning']:<20s} {shares:>10s} sh @ {price:>9s} = {value:>12s}  ({t['date']})")
+    s = data["summary"]
+    print()
+    print(f"purchases: {s['purchases']} worth {s['purchase_value']:,.0f} | sales: {s['sales']} worth {s['sale_value']:,.0f}")
+    if data.get("failures"):
+        print(f"filings that could not be parsed: {len(data['failures'])} (first: {data['failures'][0]['error'][:80]})")
+    print(data["note"])
+    if args.json:
+        print(json.dumps(data, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_collect(args) -> int:
     from . import collect as collect_mod
     from . import store as store_mod
@@ -850,7 +879,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offline", action="store_true")
     p.set_defaults(func=cmd_trend)
 
-    p = sub.add_parser("startups", help="new US Form D rounds and S-1 IPO filings")
+    p = sub.add_parser("startups", help="new US Form D rounds and S-1 IPO filings, with offering amounts parsed")
     p.add_argument("--limit", type=int, default=15)
     p.add_argument("--offline", action="store_true")
     p.set_defaults(func=cmd_startups)
@@ -930,6 +959,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_split)
+
+    p = sub.add_parser("insiders", help="recent insider purchases and sales from Form 4 XML (US issuers)")
+    p.add_argument("symbol")
+    p.add_argument("--limit", type=int, default=5)
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_insiders)
 
     p = sub.add_parser("collect", help="daily collector: append one day of prices, reports, filings and headlines")
     p.add_argument("--market", default="ALL", help="US, SA, EG or ALL (default ALL)")

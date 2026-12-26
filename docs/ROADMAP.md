@@ -177,6 +177,34 @@ that, the next honest step is fine-tuning on these markets and re-scoring, not
 tuning the evaluation.
 
 
+## SEC forms: the amounts are now read, not guessed
+
+`hs/sec_forms.py` parses the two filings that carry numbers the feeds only link
+to, and both are wired into commands:
+
+- **Form D** (`python -m hs startups`): offering size, amount sold, amount
+  remaining, industry group, revenue range, investor count, related persons,
+  amendment flag. Measured on the live feed 26 Dec 2026: Tribexa Inc. (Other
+  Technology) offered $2,000,000 and had sold $200,000; NZE, LLC (Manufacturing)
+  offered $3,000,000 and had sold $2,800,000. Two pooled funds in the same batch
+  declared "Indefinite" and the report says "not stated" for them, because that
+  is what the filing says: an indefinite offering is not a $0 offering.
+- **Form 4** (`python -m hs insiders AAPL`): owner, role, security, date, code,
+  shares, price, value, shares held after. Measured 26 Dec 2026 on AAPL: three
+  filings parsed, 0 purchases, 3 open-market sales worth $1,690,079, plus an
+  option exercise and two tax-withholding rows whose price is genuinely absent
+  (reported as n/a, not as zero).
+
+Two EDGAR quirks handled and documented in the module: a Form 4 link from the
+submissions API points at the XSL-rendered HTML view and has to be rewritten to
+the raw XML, and amount fields are sometimes text ("Indefinite", "Decline to
+Disclose"), so a number is returned only when the text is a number.
+
+Coverage limits, stated in the output: Form 4 exists for US issuers only. A
+Tadawul or EGX symbol returns "no free insider feed for this listing" rather
+than an empty list that reads like "no insider buying".
+
+
 ## The four layers
 
 | Layer | Status | Notes |
@@ -241,14 +269,14 @@ The features the model will eat, with the leakage rule for each, are listed in
 
 ## Next (foundation work that unblocks phase 2)
 
-- [ ] Parse Form D XML for offering size and industry (the feed only gives links today)
-- [ ] Parse Form 4 XML for insider transaction amounts
+- [x] Parse Form D XML for offering size and industry (`hs/sec_forms.py`, wired into `startups`)
+- [x] Parse Form 4 XML for insider transaction amounts (`python -m hs insiders SYMBOL`)
 - [x] Revenue-split input file: segment revenue from the 10-K, screened against the 5% rule, with a review state when coverage is incomplete
 - [ ] MSCI M-Series thresholds (average market cap denominator, 49% receivables)
 - [ ] Egyptian and Saudi fundamentals from the exchange filings (Tadawul, EGX) instead of Yahoo
 - [ ] Dividend events from the Yahoo chart API, wired into the purification section
 - [ ] Walk-forward parameter test instead of one in-sample run
-- [ ] Form D and Form 4 XML parsing (amounts), which feeds both the trend report and the ML features
+- [x] Form D and Form 4 XML parsing (amounts), which feeds both the trend report and the ML features
 - [ ] A small local database so daily runs build history instead of overwriting a report
 
 ## Explicitly out of scope
