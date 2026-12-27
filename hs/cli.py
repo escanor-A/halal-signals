@@ -482,6 +482,52 @@ def cmd_split(args) -> int:
     return 0
 
 
+def cmd_mseries(args) -> int:
+    from . import fundamentals as fund_mod
+    from . import msci_m
+
+    fund = fund_mod.load(args.symbol, offline=args.offline)
+    monthly = None
+    if args.monthly_file:
+        with open(args.monthly_file, "r", encoding="utf-8") as handle:
+            monthly = json.load(handle)
+    if args.from_store:
+        from . import store as store_mod
+
+        conn = store_mod.connect(args.db or store_mod.DEFAULT_DB)
+        monthly, why = msci_m.monthly_caps_from_store(conn, args.symbol, fund.get("shares_outstanding"))
+        if monthly:
+            print(f"month-end market caps: {why}")
+        else:
+            print(f"could not build month-end market caps: {why}")
+    result = msci_m.evaluate(fund, monthly_market_caps=monthly,
+                             existing_constituent=args.existing,
+                             exclude_compliant_debt=args.exclude_debt)
+    print(f"{args.symbol.upper()} - MSCI Islamic M-Series screen ({result.basis})")
+    print(f"denominator: {result.denominator:,.0f}  ({result.denominator_note})" if result.denominator else
+          f"denominator: unknown ({result.denominator_note})")
+    print()
+    print(f"{'ratio':62s} {'value':>9} {'limit':>8}  status")
+    for row in result.ratios:
+        value = f"{row.value:.2%}" if row.value is not None else "n/a"
+        print(f"{row.rule.name[:62]:62s} {value:>9} {row.limit:>7.2%}  {row.status}")
+        for missing in row.missing:
+            print(f"    missing: {missing}")
+    print()
+    print(f"verdict: {result.status.upper()}")
+    for note in result.notes:
+        print(f"- {note}")
+    print("source: MSCI Islamic Index Series Methodology (Dec 2025), sections 2.2 and 2.2.2")
+    print(result.source_url)
+    if args.json:
+        print(json.dumps({"denominator": result.denominator, "basis": result.basis, "status": result.status,
+                          "notes": result.notes,
+                          "ratios": [{"id": r.rule.id, "value": r.value, "limit": r.limit, "status": r.status,
+                                      "missing": r.missing} for r in result.ratios]},
+                         indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_insiders(args) -> int:
     from . import trend
 
@@ -959,6 +1005,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_split)
+
+    p = sub.add_parser("mseries", help="MSCI Islamic M-Series ratios (average market cap denominator)")
+    p.add_argument("symbol")
+    p.add_argument("--monthly-file", default=None, help="JSON list of month-end market caps, oldest first")
+    p.add_argument("--from-store", action="store_true", help="build month-end market caps from stored prices x shares")
+    p.add_argument("--db", default=None, help="store file when --from-store is used")
+    p.add_argument("--existing", action="store_true", help="apply the retention threshold instead of the entry buffer")
+    p.add_argument("--exclude-debt", dest="exclude_debt", action="store_true",
+                   help="exclude Sharia-compliant debt from the numerator (section 2.2 countries)")
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_mseries)
 
     p = sub.add_parser("insiders", help="recent insider purchases and sales from Form 4 XML (US issuers)")
     p.add_argument("symbol")

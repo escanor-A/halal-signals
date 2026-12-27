@@ -205,6 +205,42 @@ Tadawul or EGX symbol returns "no free insider feed for this listing" rather
 than an empty list that reads like "no insider buying".
 
 
+## MSCI M-Series: the same three ratios on an average market cap
+
+`hs/msci_m.py` plus `python -m hs mseries SYMBOL [--from-store] [--existing] [--exclude-debt]`.
+The M-Series keeps MSCI's three numerators and swaps the denominator from total
+assets to the issuer's average market capitalisation over the last 36 months
+(methodology section 2.2), with an Entry Buffer for a new name and a looser
+Financial Ratio Threshold for an existing constituent (section 2.2.2):
+
+| ratio | entry buffer | financial ratio threshold |
+| --- | --- | --- |
+| Total debt / average market cap | 30.00% | 33.33% |
+| Cash and interest-bearing securities / average market cap | 30.00% | 33.33% |
+| Accounts receivable plus cash / average market cap | 46.00% | 49.00% |
+
+The 36-month average is built from real data: `--from-store` takes the last close
+of each month from the snapshot store and multiplies it by the latest reported
+share count, held constant through the window (free data has no share count per
+month, and the output says so). Measured 27 Dec 2026:
+
+- **2222.SR (Aramco)**: average market cap 6,482,177,580,791 SAR over 36 month-end
+  closes. Debt 5.61% (limit 30%), cash 4.45% (30%), receivables plus cash 7.00%
+  (46%) - **compliant** on the entry buffer.
+- **AAPL**: average market cap 3,630,938,333,117 USD. Debt 2.15%, cash 1.56%,
+  receivables plus cash 2.77% - **compliant**.
+- **COMI.CA**: no price history in the store yet, so the denominator falls back to
+  the current market cap and says so. Cash and interest-bearing securities 83.57%
+  against a 30% buffer - **non-compliant**, the same conclusion the standard MSCI
+  screen reaches; receivables are unknown for that issuer and stay unknown.
+
+Two limits are stated in the output rather than smoothed over: a single-day market
+cap is not an average (the module asks for month-end data and flags the
+substitute), and the Sharia-compliant-debt exclusion that section 2.2 allows for
+GCC countries, Egypt and others cannot be applied without a feed that labels such
+debt - so the ratio is stricter than MSCI's, never looser.
+
+
 ## The four layers
 
 | Layer | Status | Notes |
@@ -272,7 +308,7 @@ The features the model will eat, with the leakage rule for each, are listed in
 - [x] Parse Form D XML for offering size and industry (`hs/sec_forms.py`, wired into `startups`)
 - [x] Parse Form 4 XML for insider transaction amounts (`python -m hs insiders SYMBOL`)
 - [x] Revenue-split input file: segment revenue from the 10-K, screened against the 5% rule, with a review state when coverage is incomplete
-- [ ] MSCI M-Series thresholds (average market cap denominator, 49% receivables)
+- [x] MSCI M-Series thresholds (average market cap denominator, 49% receivables) - `hs/msci_m.py`, `python -m hs mseries SYMBOL`
 - [ ] Egyptian and Saudi fundamentals from the exchange filings (Tadawul, EGX) instead of Yahoo
 - [ ] Dividend events from the Yahoo chart API, wired into the purification section
 - [ ] Walk-forward parameter test instead of one in-sample run
