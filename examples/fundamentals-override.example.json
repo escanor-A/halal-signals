@@ -1,0 +1,23 @@
+{
+  "symbol": "COMI.CA",
+  "source_name": "Commercial International Bank annual report FY2025, consolidated financial statements",
+  "source_url": "https://www.cibeg.com/en/investor-relations/financial-results",
+  "page": "consolidated balance sheet, page 46",
+  "period": "FY2025",
+  "currency": "EGP",
+  "fields": {
+    "receivables": null,
+    "total_debt": null,
+    "cash_and_interest_securities": null,
+    "revenue": null,
+    "interest_income": null,
+    "shares_outstanding": null
+  },
+  "business": {
+    "_note": "Only fill this when the segment note shows a prohibited activity; see revenue-split.example.json for the shape.",
+    "segments": [],
+    "prohibited_revenue_pct": null,
+    "source": ""
+  },
+  "_readme": "Copy this file, fill only the numbers you can point to on the page you name, and pass it with --override. A null field is reported as unknown, which is the truth; a guess would pass a screen it should not pass."
+}

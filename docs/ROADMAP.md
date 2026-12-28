@@ -241,6 +241,33 @@ GCC countries, Egypt and others cannot be applied without a feed that labels suc
 debt - so the ratio is stricter than MSCI's, never looser.
 
 
+## Tadawul and EGX: no free feed, so the number is typed and cited
+
+The roadmap asked for Saudi and Egyptian fundamentals from the exchanges instead
+of Yahoo. Checked on 28 Dec 2026:
+
+- **Saudi Exchange (Tadawul)**: the site loads and serves prices and market
+  summaries, but company financial statements are PDFs behind a JavaScript
+  portal, and the data API needs a vendor agreement.
+- **Egyptian Exchange (EGX)**: the listed-company pages do not answer an
+  automated fetch, and disclosures are PDF attachments.
+
+So the item is closed as **not available for free**, with the workaround built
+rather than a scraper that turns a PDF into a number nobody can check:
+
+- `python -m hs mena COMI.CA` prints which screening fields the provider actually
+  delivered (with the exact row each came from), which are still unknown, where
+  to look for them, and a ready-to-fill override template.
+- `--override FILE` now works on `screen` and on `mseries`, and the source string
+  carries the report name, the URL **and the page**. Measured on COMI.CA: six
+  fields came from Yahoo with their rows named, `receivables` was the one gap,
+  and the template asks for exactly that one field.
+
+The rule stays: a figure is from a provider, or from a named page of a named
+document, or it is unknown. A null in the override file stays unknown - it is
+never read as zero.
+
+
 ## The four layers
 
 | Layer | Status | Notes |
@@ -309,7 +336,7 @@ The features the model will eat, with the leakage rule for each, are listed in
 - [x] Parse Form 4 XML for insider transaction amounts (`python -m hs insiders SYMBOL`)
 - [x] Revenue-split input file: segment revenue from the 10-K, screened against the 5% rule, with a review state when coverage is incomplete
 - [x] MSCI M-Series thresholds (average market cap denominator, 49% receivables) - `hs/msci_m.py`, `python -m hs mseries SYMBOL`
-- [ ] Egyptian and Saudi fundamentals from the exchange filings (Tadawul, EGX) instead of Yahoo
+- [x] Egyptian and Saudi fundamentals: checked, **no free structured feed** - shipped the honest path instead (`hs/mena.py`, `python -m hs mena SYMBOL`, `--override`)
 - [ ] Dividend events from the Yahoo chart API, wired into the purification section
 - [ ] Walk-forward parameter test instead of one in-sample run
 - [x] Form D and Form 4 XML parsing (amounts), which feeds both the trend report and the ML features

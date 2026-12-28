@@ -64,7 +64,8 @@ def apply_override(fund: fundamentals.Fundamentals, override: dict) -> None:
         return
     source_name = override.get("source_name", "manual input")
     source_url = override.get("source_url", "")
-    source = source_name + (f" <{source_url}>" if source_url else "")
+    page = override.get("page", "")
+    source = source_name + (f" <{source_url}>" if source_url else "") + (f", {page}" if page else "")
     for key, value in (override.get("fields") or {}).items():
         if value is None:
             continue
@@ -482,11 +483,41 @@ def cmd_split(args) -> int:
     return 0
 
 
+def cmd_mena(args) -> int:
+    from . import fundamentals as fund_mod
+    from . import mena
+
+    fund = fund_mod.load(args.symbol, offline=args.offline)
+    info = mena.exchange(args.symbol)
+    print(f"{args.symbol.upper()} - fundamentals coverage and the manual path")
+    if info:
+        print(f"exchange: {info['name']} ({info['url']})")
+        print(f"status: {info['status']} - {info['detail']}")
+        print(f"where to look: {info['where_to_look']}")
+    else:
+        print("exchange: not a Tadawul or EGX listing; SEC EDGAR covers US names directly")
+    cov = mena.coverage(fund)
+    print()
+    print(f"fields the provider delivered: {len(cov['known'])}")
+    for field, row in cov["known"].items():
+        print(f"  {field:<32s} {row['value']:>18,.2f}  <- {row['source'][:70]}")
+    print(f"fields still unknown: {len(cov['unknown'])}")
+    for field, why in cov["unknown"].items():
+        print(f"  {field:<32s} {why[:90]}")
+    print()
+    print("to fill a field from the annual report, save this and pass it with --override:")
+    print(json.dumps(mena.template(args.symbol, fund), indent=2, ensure_ascii=False))
+    if args.json:
+        print(json.dumps({"exchange": info, "coverage": cov}, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_mseries(args) -> int:
     from . import fundamentals as fund_mod
     from . import msci_m
 
     fund = fund_mod.load(args.symbol, offline=args.offline)
+    apply_override(fund, load_override(getattr(args, "override", None)))
     monthly = None
     if args.monthly_file:
         with open(args.monthly_file, "r", encoding="utf-8") as handle:
@@ -1006,10 +1037,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_split)
 
+    p = sub.add_parser("mena", help="what Tadawul/EGX do and do not give, and the override template to fill")
+    p.add_argument("symbol")
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_mena)
+
     p = sub.add_parser("mseries", help="MSCI Islamic M-Series ratios (average market cap denominator)")
     p.add_argument("symbol")
     p.add_argument("--monthly-file", default=None, help="JSON list of month-end market caps, oldest first")
     p.add_argument("--from-store", action="store_true", help="build month-end market caps from stored prices x shares")
+    p.add_argument("--override", default=None, help="JSON file with hand-checked fields and their source")
     p.add_argument("--db", default=None, help="store file when --from-store is used")
     p.add_argument("--existing", action="store_true", help="apply the retention threshold instead of the entry buffer")
     p.add_argument("--exclude-debt", dest="exclude_debt", action="store_true",
