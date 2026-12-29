@@ -259,6 +259,21 @@ def cmd_purify(args) -> int:
         )
         if line.status != "known":
             print(f"   {line.detail}")
+        events = purification.dividend_events(
+            data["series"][symbol], data["funds"][symbol], float(holding.get("shares") or 0),
+            prohibited_revenue=holding.get("prohibited_revenue"), year=args.year,
+        )
+        if args.detail:
+            for event in events["events"]:
+                amount = "n/a" if event.amount_to_purify is None else f"{event.amount_to_purify:,.2f} {event.currency}"
+                print(f"     {event.date}  {event.per_share:,.4f}/share  purify {amount}")
+        for year, row in events["by_year"].items():
+            purified = f"{row['purified']:,.2f}" if row["complete"] else "n/a"
+            flag = "" if row["complete"] else "  (some payments unknown, so no total is claimed)"
+            print(f"   {year}: {row['count']} dividend(s), {row['dividends']:,.2f} {row['currency']} received, "
+                  f"{purified} to purify{flag}")
+        if events["status"] == "empty":
+            print(f"   no dividends in the {events['window']}")
     result = purification.portfolio(lines)
     if result["totals"]:
         for currency, total in result["totals"].items():
@@ -983,10 +998,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--cash", type=float, default=None)
     p.set_defaults(func=cmd_dcf)
 
-    p = sub.add_parser("purify", help="dividend purification for a holdings file")
+    p = sub.add_parser("purify", help="dividend purification for a holdings file, payment by payment")
     p.add_argument("holdings_file")
     p.add_argument("--range", default="2y")
     p.add_argument("--provider", choices=["edgar", "yahoo"], default=None)
+    p.add_argument("--year", default=None, help="only this calendar year, e.g. 2026")
+    p.add_argument("--detail", action="store_true", help="print every dividend payment, not just yearly totals")
     p.add_argument("--offline", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_purify)

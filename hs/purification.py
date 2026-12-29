@@ -139,6 +139,85 @@ def purify_holding(holding: Holding, fund: Fundamentals, series: PriceSeries, pr
     )
 
 
+@dataclass
+class DividendEvent:
+    """One dividend actually paid, with the part of it that gets purified."""
+    date: str
+    per_share: float
+    shares: float
+    dividend_amount: float
+    ratio: float | None
+    purification_per_share: float | None
+    amount_to_purify: float | None
+    currency: str
+
+
+def dividend_events(series: PriceSeries, fund: Fundamentals, shares: float,
+                    prohibited_revenue: float | None = None, year: str | None = None,
+                    months: int = 12) -> dict:
+    """Every dividend in the window, purified one by one, plus yearly totals.
+
+    The screen has always reported a single per-share figure for the last twelve
+    months. This breaks it into the actual payments, which is what a holder needs
+    at tax time and what makes a year-over-year comparison possible: a company
+    that pays four times a year and one that pays once should not look the same.
+
+    `year` ("2025") filters to one calendar year; without it the window is the
+    last `months` months. A dividend is never purified with an unknown ratio: if
+    the interest share cannot be computed the amount stays None and the event is
+    marked unknown, not zero.
+    """
+    ratio = non_permissible_ratio(fund, prohibited_revenue=prohibited_revenue)
+    if year:
+        picked = [d for d in series.dividends if d.date.startswith(str(year))]
+        window_note = f"calendar year {year}"
+    else:
+        picked = dividends_in_window(series, months=months)
+        window_note = f"last {months} months"
+
+    events: list[DividendEvent] = []
+    for dividend in picked:
+        amount = dividend.amount * shares
+        if ratio.ratio is None:
+            events.append(DividendEvent(dividend.date, dividend.amount, shares, amount, None, None, None, series.currency))
+        else:
+            events.append(DividendEvent(
+                date=dividend.date,
+                per_share=dividend.amount,
+                shares=shares,
+                dividend_amount=amount,
+                ratio=ratio.ratio,
+                purification_per_share=dividend.amount * ratio.ratio,
+                amount_to_purify=amount * ratio.ratio,
+                currency=series.currency,
+            ))
+
+    by_year: dict[str, dict] = {}
+    for event in events:
+        bucket = by_year.setdefault(event.date[:4], {"dividends": 0.0, "purified": 0.0, "count": 0,
+                                                     "currency": event.currency, "complete": True})
+        bucket["dividends"] += event.dividend_amount
+        bucket["count"] += 1
+        if event.amount_to_purify is None:
+            bucket["complete"] = False
+        else:
+            bucket["purified"] += event.amount_to_purify
+
+    status = "unknown" if ratio.ratio is None else ("empty" if not events else "known")
+    return {
+        "events": events,
+        "by_year": dict(sorted(by_year.items())),
+        "ratio": ratio.ratio,
+        "status": status,
+        "window": window_note,
+        "currency": series.currency,
+        "detail": ratio.detail if ratio.ratio is None else (
+            f"{len(events)} dividend(s) in the {window_note}; non-permissible share {ratio.ratio:.4%}"),
+        "note": ("Each payment is purified on its own date, so the totals line up with the dividends you "
+                 "actually received. This is purification, not zakat."),
+    }
+
+
 def portfolio(lines: list[PurificationLine]) -> dict:
     known = [line for line in lines if line.amount_to_purify is not None]
     totals: dict[str, float] = {}

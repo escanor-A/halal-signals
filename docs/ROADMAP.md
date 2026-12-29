@@ -268,6 +268,25 @@ document, or it is unknown. A null in the override file stays unknown - it is
 never read as zero.
 
 
+## Dividends: purified payment by payment
+
+The Yahoo chart API has always carried the dividend events; the purification
+section only ever added them into one twelve-month figure. `hs/purification.py`
+now exposes `dividend_events()` and `python -m hs purify FILE --detail` prints
+each payment with its date, the non-permissible share applied on that date, and
+the amount to give, plus a yearly total.
+
+Measured 29 Dec 2026 on the example holdings:
+
+- **2222.SR, 1,000 shares**: four payments in 2026 (24 Mar, 2 Jun, 20 Aug,
+  17 Nov) of 0.3393 SAR each, 1,357.20 SAR received, **6.94 SAR to purify** at a
+  0.51% non-permissible share.
+- **AAPL, 20 shares**: four payments, 21.40 USD received, purification **n/a** -
+  interest income is not in Apple's XBRL, so the share cannot be computed. The
+  year line says "n/a" and "some payments unknown" instead of printing 0.00,
+  which would read as "nothing owed".
+
+
 ## The four layers
 
 | Layer | Status | Notes |
@@ -337,7 +356,7 @@ The features the model will eat, with the leakage rule for each, are listed in
 - [x] Revenue-split input file: segment revenue from the 10-K, screened against the 5% rule, with a review state when coverage is incomplete
 - [x] MSCI M-Series thresholds (average market cap denominator, 49% receivables) - `hs/msci_m.py`, `python -m hs mseries SYMBOL`
 - [x] Egyptian and Saudi fundamentals: checked, **no free structured feed** - shipped the honest path instead (`hs/mena.py`, `python -m hs mena SYMBOL`, `--override`)
-- [ ] Dividend events from the Yahoo chart API, wired into the purification section
+- [x] Dividend events from the Yahoo chart API, wired into the purification section (`python -m hs purify --detail [--year 2026]`)
 - [ ] Walk-forward parameter test instead of one in-sample run
 - [x] Form D and Form 4 XML parsing (amounts), which feeds both the trend report and the ML features
 - [ ] A small local database so daily runs build history instead of overwriting a report
