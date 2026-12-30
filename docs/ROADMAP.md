@@ -287,6 +287,37 @@ Measured 29 Dec 2026 on the example holdings:
   which would read as "nothing owed".
 
 
+## Walk-forward parameters: choosing them adds nothing
+
+`hs/walkforward_params.py` plus `python -m hs wfparams SYMBOL --strategy trend_ma_macd`.
+Time is cut into contiguous folds. On each training block every combination in the
+grid is run (ATR stop multiple 1.5/2/3/4 for the trend rule; breakout lookback
+10/20/40/60 with the same stop multiples), the best training return wins with at
+least three trades required, and that choice is run untouched on the next block.
+Each test block is also run with the default parameters and with buy-and-hold, so
+the question is "did choosing beat not choosing", not "did it make money".
+
+Measured 30 Dec 2026, four folds, ten years, costs on both sides:
+
+| symbol | strategy | median chosen | median default | median buy & hold | folds choosing helped |
+| --- | --- | --- | --- | --- | --- |
+| AAPL | trend | +6.64% | +6.52% | +63.73% | 1 of 4 |
+| AAPL | breakout | +0.49% | +1.64% | +63.73% | 1 of 4 |
+| 2222.SR | trend | -1.50% | -1.81% | +2.83% | 1 of 4 |
+| COMI.CA | trend | +2.20% | +1.32% | +39.98% | 2 of 4 |
+
+**Verdict: parameter selection is not worth anything here.** In every run it
+helped in one or two folds out of four, and the median moved by a fraction of a
+percent over the fixed choice - well inside the noise of four folds. The rules
+also lose badly to simply holding: on AAPL the trend rule returned +6.6% over the
+periods tested against +63.7% for buy-and-hold. The breakout rule on AAPL is worse
+with chosen parameters than with defaults.
+
+So the parameters stay at their defaults in the report, and the earlier
+per-market tuning is now documented as an in-sample choice whose out-of-sample
+value is nil. This is a negative result and it is published as one.
+
+
 ## The four layers
 
 | Layer | Status | Notes |
@@ -357,7 +388,7 @@ The features the model will eat, with the leakage rule for each, are listed in
 - [x] MSCI M-Series thresholds (average market cap denominator, 49% receivables) - `hs/msci_m.py`, `python -m hs mseries SYMBOL`
 - [x] Egyptian and Saudi fundamentals: checked, **no free structured feed** - shipped the honest path instead (`hs/mena.py`, `python -m hs mena SYMBOL`, `--override`)
 - [x] Dividend events from the Yahoo chart API, wired into the purification section (`python -m hs purify --detail [--year 2026]`)
-- [ ] Walk-forward parameter test instead of one in-sample run
+- [x] Walk-forward parameter test instead of one in-sample run (`hs/walkforward_params.py`, `python -m hs wfparams SYMBOL`)
 - [x] Form D and Form 4 XML parsing (amounts), which feeds both the trend report and the ML features
 - [ ] A small local database so daily runs build history instead of overwriting a report
 

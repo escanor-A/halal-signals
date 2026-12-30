@@ -498,6 +498,35 @@ def cmd_split(args) -> int:
     return 0
 
 
+def cmd_wfparams(args) -> int:
+    from . import walkforward_params as wfp
+
+    series = prices.fetch(args.symbol, range_=args.range, offline=args.offline)
+    result = wfp.walk_forward(series, strategy_id=args.strategy, folds=args.folds)
+    if result["status"] != "ok":
+        print(f"{args.symbol}: {result.get('detail', result['status'])}")
+        return 1
+    print(f"{result['symbol']} - walk-forward parameter selection on {result['strategy']}")
+    print(f"{'fold':>4} {'test window':>25} {'chosen':>28} {'train':>8} {'test':>8} {'default':>8} {'hold':>8}")
+    for fold in result["folds"]:
+        params = ", ".join(f"{k}={v}" for k, v in fold["chosen_params"].items())
+        window = f"{fold['test_start']}..{fold['test_end']}"
+        print(f"{fold['fold']:>4} {window:>25} {params[:28]:>28} {fold['train_return']:>7.1%} "
+              f"{fold['test_return_chosen']:>7.1%} {fold['test_return_default']:>7.1%} {fold['test_return_buy_hold']:>7.1%}")
+    summary = result["summary"]
+    print()
+    print(f"median test return: chosen {summary['median_chosen']:+.2%} | default {summary['median_default']:+.2%} | "
+          f"buy and hold {summary['median_buy_hold']:+.2%}")
+    print(f"folds where choosing helped: {summary['folds_selection_helped']}/{summary['folds']} | "
+          f"folds that beat holding: {summary['folds_beat_buy_hold']}/{summary['folds']}")
+    print(f"verdict: {result['verdict'].upper()}")
+    for caveat in result["caveats"]:
+        print(f"- {caveat}")
+    if args.json:
+        print(json.dumps(result, indent=2, ensure_ascii=False, default=str))
+    return 0
+
+
 def cmd_mena(args) -> int:
     from . import fundamentals as fund_mod
     from . import mena
@@ -1053,6 +1082,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_split)
+
+    p = sub.add_parser("wfparams", help="walk-forward parameter selection: does choosing parameters beat a fixed choice?")
+    p.add_argument("symbol")
+    p.add_argument("--strategy", default="trend_ma_macd",
+                   choices=["trend_ma_macd", "breakout_20d_volume"])
+    p.add_argument("--folds", type=int, default=4)
+    p.add_argument("--range", default="10y")
+    p.add_argument("--offline", action="store_true")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_wfparams)
 
     p = sub.add_parser("mena", help="what Tadawul/EGX do and do not give, and the override template to fill")
     p.add_argument("symbol")
