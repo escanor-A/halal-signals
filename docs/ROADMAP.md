@@ -390,7 +390,7 @@ The features the model will eat, with the leakage rule for each, are listed in
 - [x] Dividend events from the Yahoo chart API, wired into the purification section (`python -m hs purify --detail [--year 2026]`)
 - [x] Walk-forward parameter test instead of one in-sample run (`hs/walkforward_params.py`, `python -m hs wfparams SYMBOL`)
 - [x] Form D and Form 4 XML parsing (amounts), which feeds both the trend report and the ML features
-- [ ] A small local database so daily runs build history instead of overwriting a report
+- [x] A small local database so daily runs build history instead of overwriting a report (`hs/store.py` SQLite, filled by `python -m hs collect`)
 
 ## Explicitly out of scope
 
