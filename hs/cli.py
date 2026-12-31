@@ -640,7 +640,7 @@ def cmd_collect(args) -> int:
     conn = store_mod.connect(args.db or store_mod.DEFAULT_DB)
     symbols = list(args.symbols or []) or universe.basket(args.market)
     report = collect_mod.collect(
-        conn, symbols, range_=args.range,
+        conn, symbols, range_=args.range, form_d_source=None if args.no_form_d else collect_mod._default_form_d,
         log=lambda symbol, entry: print(
             f"  {symbol:<10s} {entry['prices']:>5d} price days  {entry['fundamentals']} report  "
             f"{entry['filings']:>2d} filings  {entry['news']:>2d} headlines"
@@ -649,7 +649,10 @@ def cmd_collect(args) -> int:
     print()
     print(f"collected {report['date']}: {report['covered']} symbols, "
           f"{report['totals']['prices']} price rows, {report['totals']['fundamentals']} reports, "
-          f"{report['totals']['filings']} filings, {report['totals']['news']} headlines")
+          f"{report['totals']['filings']} filings, {report['totals']['news']} headlines, "
+          f"{report.get('market_filings', 0)} Form D rounds")
+    if report.get("market_filings_error"):
+        print(f"Form D feed failed: {report['market_filings_error']}")
     if report["failed"]:
         print(f"symbols with a note: {', '.join(report['failed'])}")
     coverage = store_mod.coverage(conn)
@@ -1124,6 +1127,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--symbols", nargs="+", default=None, help="explicit symbols instead of a market basket")
     p.add_argument("--range", default="5y")
     p.add_argument("--db", default=None, help="store file (default: data/snapshots.sqlite3)")
+    p.add_argument("--no-form-d", action="store_true", help="skip the market-wide Form D feed")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_collect)
 

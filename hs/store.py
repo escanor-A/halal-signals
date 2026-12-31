@@ -77,6 +77,17 @@ CREATE TABLE IF NOT EXISTS news_count (
     fetched_at  TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (symbol, date)
 );
+CREATE TABLE IF NOT EXISTS market_filing (
+    filed_at        TEXT NOT NULL,      -- ISO day the filing appeared
+    form            TEXT NOT NULL,
+    company         TEXT NOT NULL DEFAULT '',
+    industry        TEXT NOT NULL DEFAULT '',
+    offering_amount REAL,               -- NULL when the filing says "Indefinite"
+    amount_sold     REAL,
+    url             TEXT NOT NULL DEFAULT '',
+    fetched_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (filed_at, form, company, url)
+);
 CREATE INDEX IF NOT EXISTS idx_price_symbol_date ON price_snapshot(symbol, date);
 CREATE INDEX IF NOT EXISTS idx_filing_symbol_date ON filing_event(symbol, filed_at);
 """
@@ -217,6 +228,36 @@ def news_as_of(conn: sqlite3.Connection, symbol: str, date: str, window_days: in
     return int(row["n"]) if row else 0
 
 
+def save_market_filing(conn: sqlite3.Connection, filed_at: str, form: str, company: str,
+                       industry: str = "", offering_amount: float | None = None,
+                       amount_sold: float | None = None, url: str = "") -> None:
+    """One market-wide filing (a Form D round, for example), not tied to a ticker."""
+    conn.execute(
+        """INSERT OR REPLACE INTO market_filing
+           (filed_at, form, company, industry, offering_amount, amount_sold, url)
+           VALUES (?,?,?,?,?,?,?)""",
+        (_iso(filed_at), form, company, industry, offering_amount, amount_sold, url),
+    )
+    conn.commit()
+
+
+def market_filings(conn: sqlite3.Connection, form: str | None = None, start: str | None = None,
+                   end: str | None = None) -> list[dict]:
+    sql = "SELECT filed_at, form, company, industry, offering_amount, amount_sold, url FROM market_filing WHERE 1=1"
+    params: list[Any] = []
+    if form:
+        sql += " AND form = ?"
+        params.append(form)
+    if start:
+        sql += " AND filed_at >= ?"
+        params.append(_iso(start))
+    if end:
+        sql += " AND filed_at <= ?"
+        params.append(_iso(end))
+    sql += " ORDER BY filed_at DESC, company"
+    return [dict(row) for row in conn.execute(sql, params)]
+
+
 def coverage(conn: sqlite3.Connection) -> dict:
     """What the store actually holds, per symbol, so a report can say it plainly."""
     out: dict[str, dict] = {}
@@ -239,6 +280,7 @@ def coverage(conn: sqlite3.Connection) -> dict:
         out.setdefault(row["symbol"], {"price_days": 0, "first": None, "last": None,
                                        "fundamentals": 0, "filings": 0, "news_days": 0})
         out[row["symbol"]]["filings"] = row["n"]
+    market = conn.execute("SELECT COUNT(*) AS n FROM market_filing").fetchone()
     for row in conn.execute("SELECT symbol, COUNT(*) AS n FROM news_count GROUP BY symbol"):
         out.setdefault(row["symbol"], {"price_days": 0, "first": None, "last": None,
                                        "fundamentals": 0, "filings": 0, "news_days": 0})

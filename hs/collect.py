@@ -52,6 +52,27 @@ def _default_filings(symbol: str) -> list[dict]:
     return []
 
 
+def _company_from_title(title: str) -> str:
+    """EDGAR titles read "D - Acme Inc (0001234567) (Filer)"; keep the name."""
+    if " - " in title:
+        title = title.split(" - ", 1)[1]
+    return title.split(" (")[0].strip()
+
+
+def _default_form_d() -> list[dict]:
+    """The market-wide Form D stream: private placements, with amounts parsed.
+
+    Raises when the feed itself is unavailable, so the collector records why
+    instead of reporting a silent zero.
+    """
+    from . import trend
+
+    data = trend.startup_radar(limit=15)
+    if not data.get("available"):
+        raise RuntimeError(f"Form D feed unavailable: {data.get('reason', 'no reason given')}")
+    return data.get("rounds") or []
+
+
 def _default_news(symbol: str) -> int:
     from . import trend
 
@@ -62,7 +83,7 @@ def _default_news(symbol: str) -> int:
 def collect(conn, symbols, range_: str = "5y", today: str | None = None,
             price_source=_default_prices, fundamentals_source=_default_fundamentals,
             filing_source=_default_filings, news_source=_default_news,
-            log=None) -> dict:
+            form_d_source=_default_form_d, log=None) -> dict:
     """Append one day of data for every symbol. Returns a per-symbol report."""
     day = today or _date.today().isoformat()
     report: dict = {"date": day, "symbols": {}, "totals": {"prices": 0, "fundamentals": 0, "filings": 0, "news": 0}}
@@ -121,6 +142,25 @@ def collect(conn, symbols, range_: str = "5y", today: str | None = None,
         if log:
             log(symbol, entry)
 
+    report["market_filings"] = 0
+    if form_d_source is not None:
+        try:
+            rounds = form_d_source() or []
+            for row in rounds:
+                store_mod.save_market_filing(
+                    conn,
+                    filed_at=row.get("filed") or row.get("updated") or day,
+                    form="D",
+                    company=row.get("company") or _company_from_title(row.get("title", "")),
+                    industry=row.get("industry", ""),
+                    offering_amount=row.get("offering_amount"),
+                    amount_sold=row.get("amount_sold"),
+                    url=row.get("url", ""),
+                )
+                report["market_filings"] += 1
+        except Exception as exc:  # a broken feed must not lose the day's prices
+            report["market_filings_error"] = str(exc)
+
     report["covered"] = len(report["symbols"])
     report["failed"] = sorted(s for s, e in report["symbols"].items() if e["notes"])
     return report
@@ -129,4 +169,4 @@ def collect(conn, symbols, range_: str = "5y", today: str | None = None,
 def summary(report: dict) -> dict:
     """What the store holds after the run, for the report and the log."""
     return {"date": report["date"], "covered": report["covered"], "failed": report["failed"],
-            "totals": report["totals"]}
+            "totals": report["totals"], "market_filings": report.get("market_filings", 0)}

@@ -139,6 +139,18 @@ def news(query: str, limit: int = 10, offline: bool = False) -> dict:
     }
 
 
+EDGAR_COUNTS = (10, 20, 40, 100)
+
+
+def _edgar_count(wanted: int) -> int:
+    """EDGAR's current-filings feed answers 400 for some counts (15 does) but
+    accepts 10, 20, 40 and 100, so the request is rounded up to one of those."""
+    for allowed in EDGAR_COUNTS:
+        if wanted <= allowed:
+            return allowed
+    return EDGAR_COUNTS[-1]
+
+
 def _atom_entries(url: str, limit: int, offline: bool) -> list[dict]:
     body = net.get_text(url, ua=net.SEC_UA, ttl=1800, offline=offline)
     root = ET.fromstring(body)
@@ -169,11 +181,11 @@ def startup_radar(limit: int = 15, offline: bool = False, parse_amounts: bool = 
     that is reported as "not stated" rather than as zero.
     """
     try:
-        form_d = _atom_entries(FORM_D_URL.format(form="D", count=max(limit, 10)), limit, offline)
+        form_d = _atom_entries(FORM_D_URL.format(form="D", count=_edgar_count(limit)), limit, offline)
     except (net.HttpError, ET.ParseError) as exc:
         return {"available": False, "reason": str(exc), "rounds": []}
     try:
-        s1 = _atom_entries(FORM_D_URL.format(form="S-1", count=10), min(limit, 10), offline)
+        s1 = _atom_entries(FORM_D_URL.format(form="S-1", count=_edgar_count(min(limit, 10))), min(limit, 10), offline)
     except (net.HttpError, ET.ParseError):
         s1 = []
     if parse_amounts:

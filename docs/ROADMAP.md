@@ -54,11 +54,17 @@
       else's. Cron line is in the module docstring. Measured on 25 Dec 2026 over
       the full basket (20 symbols): 24,829 price rows, 20 reports, 250 SEC
       filings (US only), 438 headlines, no failures.
-- [ ] Still missing for M1: the Form D feed (the collector stores SEC filings
-      per company, not the market-wide Form D stream), and history: headline
-      counts only start the day the collector first runs, because Google News
-      RSS has no free archive. Nothing is back-filled, and no model may claim a
-      longer history than the rows show.
+- [x] **M1 Form D feed** in the collector: `python -m hs collect` now pulls the
+      market-wide Form D stream (EDGAR current filings), parses each round's
+      offering amount and industry with `hs/sec_forms.py`, and stores it in a
+      `market_filing` table keyed by filing date, form, company and URL. Measured
+      31 Dec 2026: 15 rounds stored in one run, amounts where the filing states
+      them, NULL where it says "Indefinite". A broken feed is recorded
+      (`market_filings_error`) and the day's prices are still written.
+- [ ] Still missing for M1: history. Headline counts and the Form D stream only
+      start the day the collector first runs, because neither feed has a free
+      archive. Nothing is back-filled, and no model may claim a longer history
+      than the rows show.
 
 ## M3 + M4 + wider universe: measured, and the answer is no
 

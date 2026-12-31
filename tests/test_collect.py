@@ -49,8 +49,20 @@ class CollectorTests(unittest.TestCase):
             self.calls.append(("news", symbol))
             return 3
 
+        def form_d():
+            self.calls.append(("form_d", "market"))
+            return [
+                {"company": "Acme Robotics, Inc.", "industry": "Other Technology",
+                 "offering_amount": 5_000_000.0, "amount_sold": 2_250_000.0,
+                 "filed": "2026-12-23", "url": "https://sec.gov/a"},
+                {"company": "Pooled Fund LP", "industry": "Pooled Investment Fund",
+                 "offering_amount": None, "amount_sold": 0.0,
+                 "filed": "2026-12-22", "url": "https://sec.gov/b"},
+            ]
+
         self.kwargs = dict(price_source=prices, fundamentals_source=lambda s: _fund(),
-                           filing_source=filings, news_source=news, today="2026-12-24")
+                           filing_source=filings, news_source=news, form_d_source=form_d,
+                           today="2026-12-24")
 
     def tearDown(self):
         self.conn.close()
@@ -101,6 +113,34 @@ class CollectorTests(unittest.TestCase):
         report = collect.collect(self.conn, ["AAPL"], **kwargs)
         self.assertEqual(report["symbols"]["AAPL"]["fundamentals"], 0)
         self.assertTrue(any("no fiscal period" in note for note in report["symbols"]["AAPL"]["notes"]))
+
+    def test_market_form_d_rounds_are_stored(self):
+        report = collect.collect(self.conn, ["AAPL"], **self.kwargs)
+        self.assertEqual(report["market_filings"], 2)
+        rows = store.market_filings(self.conn, form="D")
+        self.assertEqual(len(rows), 2)
+        acme = [row for row in rows if row["company"].startswith("Acme")][0]
+        self.assertEqual(acme["offering_amount"], 5_000_000.0)
+        self.assertEqual(acme["industry"], "Other Technology")
+        self.assertEqual(acme["filed_at"], "2026-12-23")
+
+    def test_indefinite_offering_is_null_not_zero(self):
+        collect.collect(self.conn, ["AAPL"], **self.kwargs)
+        fund = [row for row in store.market_filings(self.conn) if row["company"].startswith("Pooled")][0]
+        self.assertIsNone(fund["offering_amount"])
+        self.assertEqual(fund["amount_sold"], 0.0)
+
+    def test_a_broken_form_d_feed_does_not_lose_the_day(self):
+        kwargs = dict(self.kwargs)
+        kwargs["form_d_source"] = lambda: (_ for _ in ()).throw(RuntimeError("feed down"))
+        report = collect.collect(self.conn, ["AAPL"], **kwargs)
+        self.assertEqual(report["symbols"]["AAPL"]["prices"], 2)
+        self.assertIn("feed down", report["market_filings_error"])
+
+    def test_second_run_does_not_duplicate_market_filings(self):
+        collect.collect(self.conn, ["AAPL"], **self.kwargs)
+        collect.collect(self.conn, ["AAPL"], **self.kwargs)
+        self.assertEqual(len(store.market_filings(self.conn)), 2)
 
 
 if __name__ == "__main__":
