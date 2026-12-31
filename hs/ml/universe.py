@@ -16,7 +16,11 @@ Two limits are stated here because they travel with every number:
 """
 from __future__ import annotations
 
-US = ["AAPL", "MSFT", "JNJ", "XOM", "PG", "KO", "NVDA", "CAT", "PEP", "HD"]
+US = [
+    "AAPL", "MSFT", "JNJ", "XOM", "PG", "KO", "NVDA", "CAT", "PEP", "HD",
+    "JPM", "V", "WMT", "MCD", "DIS", "CSCO", "INTC", "IBM", "MRK", "PFE",
+    "T", "VZ", "CVX", "BA", "GE", "ORCL", "QCOM", "TXN", "MMM", "UNH",
+]
 SA = ["2222.SR", "2010.SR", "7010.SR", "2350.SR", "4013.SR"]
 EG = ["ETEL.CA", "SWDY.CA", "HRHO.CA", "ABUK.CA", "ORAS.CA"]
 

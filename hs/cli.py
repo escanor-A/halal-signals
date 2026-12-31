@@ -725,8 +725,9 @@ def cmd_mlab(args) -> int:
                 line += f" | not stored: {out['error']}"
             print(line)
             time.sleep(0.5)
+    model_names = {"logistic": ("logistic",), "gbm": ("gbm",), "both": ("logistic", "gbm")}[args.models]
     result = compare.run(conn, symbols, horizon=args.horizon, cost=args.cost, n_folds=args.folds,
-                         use_context=args.context)
+                         use_context=args.context, model_names=model_names)
     if result["status"] != "ok":
         print(f"{args.market}: {result.get('detail', result['status'])}")
         for symbol, why in (result.get("skipped") or {}).items():
@@ -1152,6 +1153,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--folds", type=int, default=5)
     p.add_argument("--import", dest="import_", action="store_true", help="fetch the basket into the store first")
     p.add_argument("--context", action="store_true", help="add cross-asset and seasonal features")
+    p.add_argument("--models", choices=["logistic", "gbm", "both"], default="both",
+                   help="which model(s) to fit; the logistic baseline alone is the cheap first run")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_mlab)
 

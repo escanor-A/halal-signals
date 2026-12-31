@@ -367,6 +367,40 @@ Still missing for a real answer: delisted names. The basket is today's survivors
 which flatters every long-only number above, and no free source fixes that.
 
 
+## Wider universe: thirty US names, and the edge disappears
+
+The ten-name basket left one doubt: the top-decile money column looked good
+because one or two symbols dominated it. So the basket was widened to 30 liquid
+US names (same harness, same rules: contiguous folds, purge, embargo, 20-session
+horizon, 20 bps cost) and the logistic baseline was run alone first.
+
+143,496 pooled rows, six folds, twenty years:
+
+| fold | test window | AUC | top decile | best baseline | edge |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2010-08 .. 2013-05 | 0.473 | +0.80% | +1.38% | -0.58% |
+| 2 | 2013-05 .. 2016-01 | 0.488 | +0.55% | +0.50% | +0.04% |
+| 3 | 2016-01 .. 2018-10 | 0.508 | +1.91% | +1.33% | +0.58% |
+| 4 | 2018-10 .. 2021-06 | 0.492 | +2.02% | +1.36% | +0.66% |
+| 5 | 2021-06 .. 2024-03 | 0.523 | +3.41% | +0.77% | +2.65% |
+| 6 | 2024-03 .. 2026-12 | 0.495 | +2.58% | +1.25% | +1.33% |
+
+**Median AUC 0.492 - below a coin flip.** Five of six folds sit under 0.52. The
+top decile still edges the baseline in five folds, but the average edge is +0.78
+percentage points over twenty sessions, which is inside the noise of a
+20-session forward return and does not survive a fold-level sign test.
+
+And the concentration that explained the ten-name result is gone: with 30 symbols
+the top decile spreads across 29-30 names (fold 3: GE 251 of 2,049 rows, 12%;
+fold 5: NVDA 358 of 2,049, 17%). What is left is not a symbol bet and not a
+ranking skill - it is nothing measurable.
+
+**Verdict: the baseline has no skill on 30 names over twenty years.** The earlier
+ten-name "edge" was symbol concentration. This is the third negative ML result
+in a row and it is published as one; no model goes further until the data
+(survivorship-free universe) changes, not the architecture.
+
+
 ## The four layers
 
 | Layer | Status | Notes |
