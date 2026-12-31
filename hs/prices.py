@@ -97,6 +97,20 @@ def fetch(symbol: str, range_: str = "2y", interval: str = "1d", offline: bool =
         )
     if not bars:
         raise net.HttpError(f"Yahoo chart returned no usable bars for {symbol}")
+    # Yahoo quietly downgrades range=max to monthly bars, which would make every
+    # daily feature meaningless (170 bars covering 40 years). Refuse it instead of
+    # returning something that looks like history.
+    if interval == "1d" and len(bars) >= 3:
+        from datetime import date as _date
+
+        first = _date.fromisoformat(bars[0].date)
+        last = _date.fromisoformat(bars[-1].date)
+        spacing = (last - first).days / (len(bars) - 1)
+        if spacing > 10:
+            raise net.HttpError(
+                f"Yahoo returned {len(bars)} bars over {(last - first).days} days for {symbol} "
+                f"(about one every {spacing:.0f} days): that is not daily data. Use range 20y or shorter."
+            )
     return PriceSeries(
         symbol=symbol,
         currency=meta.get("currency") or "",

@@ -324,6 +324,49 @@ per-market tuning is now documented as an in-sample choice whose out-of-sample
 value is nil. This is a negative result and it is published as one.
 
 
+## ML on twenty years, baseline first: no rank skill, and the money is a symbol bet
+
+The instruction for this pass: temporal splits only, no future leakage, a simple
+baseline before anything complex, and always compared with buy and hold. The
+harness already does that (`hs/ml/compare.py`, `python -m hs mlab`); what changed
+is the sample: ten US names with **twenty years** of daily history (48,770 pooled
+rows), six contiguous folds, 20-session horizon, 20 bps cost.
+
+| fold | test window | AUC (logistic / gbm) | top decile | best baseline | edge |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2010-06 .. 2013-03 | 0.506 / 0.517 | +1.16% | +1.23% | -0.06% |
+| 2 | 2013-03 .. 2015-11 | 0.502 / 0.554 | +0.59% | +1.01% | -0.42% |
+| 3 | 2015-11 .. 2018-08 | 0.526 / 0.548 | +3.78% | +1.77% | +2.01% |
+| 4 | 2018-08 .. 2021-05 | 0.512 / 0.555 | +3.19% | +1.62% | +1.57% |
+| 5 | 2021-05 .. 2024-03 | 0.540 / 0.546 | +5.59% | +1.46% | +4.13% |
+| 6 | 2024-03 .. 2026-12 | 0.511 / 0.549 | +2.23% | +1.08% | +1.15% |
+
+Median AUC 0.512 (logistic) and 0.549 (gbm): **no rank skill**, both under the
+0.55 bar. Baselines over the same blocks: always-up and buy-and-hold both +1.35%
+per 20 sessions, the SMA200 filter +1.17%.
+
+So the money column says the top decile beat holding in four of six folds while
+the AUC says the ordering is barely better than a coin. That disagreement has a
+cause, and it is not skill: the top decile is **dominated by one or two symbols**.
+In fold 3, XOM (144 rows) and NVDA (136) are 40% of the 696-row decile; in fold 5,
+NVDA alone is 313 of 696, 45%. A model that ranks whole symbols high is running a
+concentrated bet on those names, not predicting individual days. With ten symbols
+that bet can pay for a while and then stop.
+
+**Verdict: the baseline does not earn its place.** No rank skill on twenty years,
+and the apparent money edge is symbol concentration. Nothing here is a signal and
+nothing is a recommendation.
+
+Also found and fixed while measuring: Yahoo silently downgrades `range=max` to
+**monthly** bars (170 bars covering 1984-2026 for AAPL), which would have fed
+monthly data into daily features. `hs/prices.py` now refuses a daily request whose
+bars average more than ten days apart, with the message telling you to use 20y or
+shorter. Twenty years is the longest daily history the vendor gives us.
+
+Still missing for a real answer: delisted names. The basket is today's survivors,
+which flatters every long-only number above, and no free source fixes that.
+
+
 ## The four layers
 
 | Layer | Status | Notes |
