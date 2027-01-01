@@ -401,6 +401,33 @@ in a row and it is published as one; no model goes further until the data
 (survivorship-free universe) changes, not the architecture.
 
 
+## Insider and Form D features: wired, measured, and honest about the history
+
+Two new as-of feature groups in `hs/ml/asof.py`, both trailing 90 days and both
+computed with a two-pointer pass so a 143k-row build does not run 143k queries:
+
+- `insider_buy_90d`, `insider_sell_90d`, `insider_net_90d` from Form 4 totals,
+  stored per symbol per collection day in a new `insider_day` table.
+- `formd_count_90d`, `formd_amount_90d` from the market-wide Form D stream in
+  `market_filing`.
+
+`python -m hs collect --insiders` fills the insider table (it parses five Form 4s
+per symbol, so it is opt-in: the default daily run stays fast). Measured 1 Jan
+2027: AAPL produced one insider row, five filings, 3,383,982 of sales.
+
+Two leakage tests were added: a row for a past date must not move when later
+insider rows or later Form D filings are added, and the trailing window must only
+count filings on or before the row's date.
+
+**The honest part: these columns cannot be judged yet.** The store holds one
+insider row and fifteen Form D rows, all from the last three weeks, against a
+twenty-year backtest. So the features are zero for almost every row, and the
+measured effect is nil: median AUC 0.495 (was 0.492), top decile +1.88% against
+the best baseline +0.78% (was +0.78%): the same noise, moved by a rounding error.
+No claim is made either way until the collector has run long enough for the
+columns to mean something.
+
+
 ## The four layers
 
 | Layer | Status | Notes |

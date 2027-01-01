@@ -38,6 +38,11 @@ EXTRA_NAMES = [
     "filings_90d",
     "filings_8k_90d",
     "news_30d",
+    "insider_buy_90d",
+    "insider_sell_90d",
+    "insider_net_90d",
+    "formd_count_90d",
+    "formd_amount_90d",
 ]
 
 # Filings that usually carry news the price has not priced in yet.
@@ -61,6 +66,34 @@ def series_from_store(conn, symbol: str) -> PriceSeries:
         for r in rows
     ]
     return PriceSeries(symbol=symbol.upper(), currency="", exchange="", timezone="", bars=bars, dividends=[])
+
+
+def _trailing(dated_values: list[tuple[str, float]], row_dates: list[str], window_days: int) -> list[float]:
+    """Sum of values inside the trailing window, for each row date.
+
+    Two pointers over sorted inputs, so a 140k-row build does not run 140k
+    queries. A value counts only if its date is on or before the row date: that
+    is the whole point of the exercise.
+    """
+    from datetime import date as _date, timedelta
+
+    if not dated_values:
+        return [0.0] * len(row_dates)
+    points = sorted(dated_values)
+    out = []
+    start = 0
+    for row_day in row_dates:
+        row_date = _date.fromisoformat(row_day)
+        cutoff = (row_date - timedelta(days=window_days)).isoformat()
+        while start < len(points) and points[start][0] < cutoff:
+            start += 1
+        total = 0.0
+        for day, value in points[start:]:
+            if day > row_day:
+                break
+            total += value
+        out.append(total)
+    return out
 
 
 def _extras(conn, symbol: str, day: str) -> list[float]:
@@ -97,13 +130,24 @@ def build(conn, symbol: str, horizon: int = 20, cost: float = 0.002,
     if base["status"] != "ok":
         base["note"] = base.get("note", "") + " (store series too short for the price features)"
         return base
+    row_dates = list(base["dates"])
+    insider = store_mod.insider_days(conn, symbol)
+    buys = _trailing([(r["date"], r["buy_value"]) for r in insider], row_dates, 90)
+    sells = _trailing([(r["date"], r["sell_value"]) for r in insider], row_dates, 90)
+    rounds = store_mod.market_filings(conn, form="D")
+    formd_count = _trailing([(r["filed_at"], 1.0) for r in rounds], row_dates, 90)
+    formd_amount = _trailing([(r["filed_at"], r["offering_amount"] or 0.0) for r in rounds], row_dates, 90)
+
     X, dates = [], []
     extra_names = list(EXTRA_NAMES)
     if context is not None:
         extra_names += list(context_mod.CONTEXT_NAMES)
     zero = context_mod.zero_vector()
-    for day, row in zip(base["dates"], base["X"]):
-        values = row + _extras(conn, symbol, day)
+    for index, (day, row) in enumerate(zip(base["dates"], base["X"])):
+        values = row + _extras(conn, symbol, day) + [
+            buys[index], sells[index], buys[index] - sells[index],
+            formd_count[index], formd_amount[index],
+        ]
         if context is not None:
             values = values + list(context.get(day, zero))
         X.append(values)

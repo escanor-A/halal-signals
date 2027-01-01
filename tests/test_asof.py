@@ -87,6 +87,36 @@ class AsOfLeakageTests(unittest.TestCase):
         idx = data["names"].index("news_30d")
         self.assertEqual(data["X"][data["dates"].index(days[310])][idx], 10.0)
 
+    def test_insider_and_form_d_features_are_trailing_only(self):
+        days = self.days
+        store.save_insider_day(self.conn, "TEST", days[300], buy_value=1_000.0, sell_value=0.0, filings=1)
+        store.save_insider_day(self.conn, "TEST", days[320], buy_value=0.0, sell_value=5_000.0, filings=1)
+        store.save_market_filing(self.conn, filed_at=days[305], form="D", company="Acme",
+                                 industry="Other Technology", offering_amount=2_000_000.0)
+        _, data = self._rows_until(self.cut)
+        buy = data["names"].index("insider_buy_90d")
+        sell = data["names"].index("insider_sell_90d")
+        net = data["names"].index("insider_net_90d")
+        rounds = data["names"].index("formd_count_90d")
+        amount = data["names"].index("formd_amount_90d")
+        before = data["X"][data["dates"].index(days[299])]
+        after = data["X"][data["dates"].index(days[321])]
+        self.assertEqual(before[buy], 0.0)
+        self.assertAlmostEqual(after[buy], 1_000.0)
+        self.assertAlmostEqual(after[sell], 5_000.0)
+        self.assertAlmostEqual(after[net], -4_000.0)
+        self.assertEqual(after[rounds], 1.0)
+        self.assertAlmostEqual(after[amount], 2_000_000.0)
+
+    def test_insider_rows_added_later_do_not_move_past_features(self):
+        before, _ = self._rows_until(self.cut)
+        store.save_insider_day(self.conn, "TEST", self.days[-1], buy_value=9_999.0, sell_value=0.0, filings=1)
+        store.save_market_filing(self.conn, filed_at=self.days[-1], form="D", company="Later Inc",
+                                 offering_amount=7.0)
+        after, _ = self._rows_until(self.cut)
+        for day in before:
+            self.assertEqual(before[day], after[day], f"row for {day} moved after later filings were added")
+
     def test_empty_store_raises_instead_of_inventing(self):
         conn = store.connect(":memory:")
         with self.assertRaises(LookupError):

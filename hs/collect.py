@@ -59,6 +59,18 @@ def _company_from_title(title: str) -> str:
     return title.split(" (")[0].strip()
 
 
+def _default_insiders(symbol: str) -> dict | None:
+    """Today's Form 4 totals for one symbol, parsed from the filing XML."""
+    from . import trend
+
+    data = trend.insider_activity(symbol, limit=5)
+    if not data.get("available"):
+        return None
+    summary = data["summary"]
+    return {"buy_value": summary["purchase_value"], "sell_value": summary["sale_value"],
+            "filings": summary["filings"]}
+
+
 def _default_form_d() -> list[dict]:
     """The market-wide Form D stream: private placements, with amounts parsed.
 
@@ -83,13 +95,13 @@ def _default_news(symbol: str) -> int:
 def collect(conn, symbols, range_: str = "5y", today: str | None = None,
             price_source=_default_prices, fundamentals_source=_default_fundamentals,
             filing_source=_default_filings, news_source=_default_news,
-            form_d_source=_default_form_d, log=None) -> dict:
+            form_d_source=_default_form_d, insider_source=None, log=None) -> dict:
     """Append one day of data for every symbol. Returns a per-symbol report."""
     day = today or _date.today().isoformat()
     report: dict = {"date": day, "symbols": {}, "totals": {"prices": 0, "fundamentals": 0, "filings": 0, "news": 0}}
 
     for symbol in symbols:
-        entry = {"prices": 0, "fundamentals": 0, "filings": 0, "news": 0, "notes": []}
+        entry = {"prices": 0, "fundamentals": 0, "filings": 0, "news": 0, "insider": 0, "notes": []}
 
         try:
             series = price_source(symbol, range_)
@@ -135,6 +147,18 @@ def collect(conn, symbols, range_: str = "5y", today: str | None = None,
             entry["news"] = count
         except Exception as exc:
             entry["notes"].append(f"news: {exc}")
+
+        if insider_source is not None:
+            try:
+                insider = insider_source(symbol)
+                if insider:
+                    store_mod.save_insider_day(conn, symbol, day, insider["buy_value"],
+                                               insider["sell_value"], insider["filings"])
+                    entry["insider"] = insider["filings"]
+                else:
+                    entry["notes"].append("insiders: no Form 4 coverage for this listing")
+            except Exception as exc:
+                entry["notes"].append(f"insiders: {exc}")
 
         report["symbols"][symbol.upper()] = entry
         for key in report["totals"]:

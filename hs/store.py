@@ -70,6 +70,15 @@ CREATE TABLE IF NOT EXISTS filing_event (
     fetched_at  TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (symbol, filed_at, form)
 );
+CREATE TABLE IF NOT EXISTS insider_day (
+    symbol      TEXT NOT NULL,
+    date        TEXT NOT NULL,          -- the day the collector saw these filings
+    buy_value   REAL NOT NULL DEFAULT 0,
+    sell_value  REAL NOT NULL DEFAULT 0,
+    filings     INTEGER NOT NULL DEFAULT 0,
+    fetched_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (symbol, date)
+);
 CREATE TABLE IF NOT EXISTS news_count (
     symbol      TEXT NOT NULL,
     date        TEXT NOT NULL,
@@ -256,6 +265,24 @@ def market_filings(conn: sqlite3.Connection, form: str | None = None, start: str
         params.append(_iso(end))
     sql += " ORDER BY filed_at DESC, company"
     return [dict(row) for row in conn.execute(sql, params)]
+
+
+def save_insider_day(conn: sqlite3.Connection, symbol: str, date: str, buy_value: float,
+                     sell_value: float, filings: int) -> None:
+    """One row per symbol per collection day: what the Form 4s said that day."""
+    conn.execute(
+        "INSERT OR REPLACE INTO insider_day(symbol, date, buy_value, sell_value, filings) VALUES (?,?,?,?,?)",
+        (symbol.upper(), _iso(date), float(buy_value), float(sell_value), int(filings)),
+    )
+    conn.commit()
+
+
+def insider_days(conn: sqlite3.Connection, symbol: str) -> list[dict]:
+    rows = conn.execute(
+        "SELECT date, buy_value, sell_value, filings FROM insider_day WHERE symbol = ? ORDER BY date",
+        (symbol.upper(),),
+    )
+    return [dict(row) for row in rows]
 
 
 def coverage(conn: sqlite3.Connection) -> dict:
